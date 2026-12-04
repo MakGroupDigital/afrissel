@@ -1049,7 +1049,7 @@ export default function MarketHome() {
         })}
       </section>
 
-      <footer className="zando-footer bg-[#0B1210] px-5 pb-28 pt-5 text-white">
+      <footer className="zando-footer af-light-on-dark bg-[#0B1210] px-5 pb-28 pt-5 text-white">
         <div className="flex items-center gap-2">
           <img src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
           <div>

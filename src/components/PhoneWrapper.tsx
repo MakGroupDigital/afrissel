@@ -50,7 +50,7 @@ export default function PhoneWrapper({ children }: PhoneWrapperProps) {
         <h1 className="text-6xl font-black text-[#15EA3E] leading-none tracking-normal" style={{ fontFamily: 'Quicksand' }}>AFRIZIA</h1>
       </div>
 
-      <div className={cn(
+      <div id="afrizia-app-frame" className={cn(
         "relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden bg-[#050705] font-sans md:h-[720px] md:w-[360px] md:rounded-[3.5rem] md:border-[10px] md:border-[#1B211B] md:shadow-[0_28px_80px_rgba(0,0,0,0.78),0_0_0_1px_rgba(255,255,255,0.10),0_0_75px_rgba(21,234,62,0.18)]",
         isLightMode && 'app-light md:border-[#d7e6cf] md:shadow-[0_28px_80px_rgba(20,64,31,0.22),0_0_0_1px_rgba(21,80,38,0.10)]'
       )}>

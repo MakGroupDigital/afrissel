@@ -49,6 +49,7 @@ import {
   UserX,
   Wallet
 } from 'lucide-react';
+import AppFramePortal from '../components/AppFramePortal';
 import { updateProfile } from 'firebase/auth';
 import { equalTo, get, onValue, orderByChild, push, query, ref, serverTimestamp, set, update } from 'firebase/database';
 import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
@@ -604,8 +605,9 @@ function PanelShell({
   children: ReactNode;
 }) {
   return (
-    <div className="absolute inset-0 z-50 flex items-end bg-black/72 backdrop-blur-md">
-      <section className="max-h-[86%] w-full overflow-y-auto rounded-t-[2rem] border-t border-white/10 bg-[#050705] p-5 pb-7">
+    <AppFramePortal>
+    <div className="app-sheet-backdrop absolute inset-0 z-[70] flex items-end bg-black/72 backdrop-blur-md" onClick={onClose}>
+      <section onClick={(event) => event.stopPropagation()} className="max-h-[86%] w-full overflow-y-auto rounded-t-[2rem] border-t border-white/10 bg-[#050705] p-5 pb-7">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">{subtitle}</p>
@@ -630,6 +632,7 @@ function PanelShell({
         )}
       </section>
     </div>
+    </AppFramePortal>
   );
 }
 

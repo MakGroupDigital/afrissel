@@ -1325,3 +1325,49 @@
 .app-light .africhat-voice-bubble [class*="text-[#15EA3E]"] {
   color: #087a28;
 }
+
+/* Fenêtres (panneaux, feuilles) : voile sombre lisible, y compris en mode clair. */
+.app-light .app-sheet-backdrop,
+.ecosystem-light .app-sheet-backdrop {
+  background-color: rgba(8, 28, 14, 0.45) !important;
+  border-color: transparent !important;
+}
+
+/* Zones volontairement sombres en mode clair (notifications, pied de page Zando…) :
+   le vert reste vif et les pastilles internes restent sombres, pour éviter du blanc sur blanc. */
+.app-light .af-light-on-dark [class*="text-[#15EA3E"] {
+  color: #15EA3E;
+}
+.app-light .af-light-on-dark [class*="bg-white/"] {
+  background-color: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  box-shadow: none;
+}
+.app-light .af-light-on-dark [class*="bg-black/"] {
+  background-color: rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.app-light .af-light-on-dark [class*="border-white/"] {
+  border-color: rgba(255, 255, 255, 0.16);
+}
+.app-light .af-light-on-dark .text-red-100 {
+  color: #fee2e2;
+}
+
+/* Page publique « lien de paiement » AfriSpay : passe en clair avec le reste de l'app. */
+.app-light [class~="bg-[#020504]"] {
+  background: transparent;
+  color: var(--af-light-text);
+}
+
+/* Couleurs pâles illisibles sur fond blanc : version foncée en mode clair. */
+.app-light :is(.text-sky-100, .text-sky-200) { color: #0b5d8a; }
+.app-light :is(.text-yellow-100, .text-amber-50) { color: #8a5900; }
+.app-light [class*="text-[#F5B731"] { color: #8a5900; }
+.app-light .af-light-on-dark [class*="bg-[linear-gradient"] {
+  background: linear-gradient(90deg, #15EA3E, #B7FF4A);
+  border-color: transparent;
+  box-shadow: none;
+}

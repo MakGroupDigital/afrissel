@@ -36,7 +36,7 @@ function PublishJobCard({ job, now }: { key?: string; job: PublishJob; now: numb
     <article
       className={cn(
         'pointer-events-auto overflow-hidden rounded-2xl border shadow-[0_14px_34px_rgba(0,0,0,0.38)] backdrop-blur-xl',
-        isError ? 'border-red-400/30 bg-[#1A0909]/95' : isDone ? 'border-[#15EA3E]/40 bg-[#06150A]/95' : 'border-white/12 bg-[#0B120C]/95'
+        'af-light-on-dark', isError ? 'border-red-400/30 bg-[#1A0909]/95' : isDone ? 'border-[#15EA3E]/40 bg-[#06150A]/95' : 'border-white/12 bg-[#0B120C]/95'
       )}
       role="status"
       aria-live="polite"
@@ -145,7 +145,7 @@ export default function GlobalActivityLayer() {
 
       {toast && (
         <div className="pointer-events-none absolute inset-x-4 bottom-[6.2rem] z-[90] flex justify-center">
-          <section className="afrizia-congrats pointer-events-auto w-full max-w-sm overflow-hidden rounded-[1.4rem] border border-[#15EA3E]/35 bg-[#06150A]/96 p-3.5 text-white shadow-[0_22px_48px_rgba(0,0,0,0.5),0_0_30px_rgba(21,234,62,0.18)] backdrop-blur-xl">
+          <section className="afrizia-congrats af-light-on-dark pointer-events-auto w-full max-w-sm overflow-hidden rounded-[1.4rem] border border-[#15EA3E]/35 bg-[#06150A]/96 p-3.5 text-white shadow-[0_22px_48px_rgba(0,0,0,0.5),0_0_30px_rgba(21,234,62,0.18)] backdrop-blur-xl">
             <div className="flex items-start gap-3">
               <span className={cn(
                 'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl',
@@ -185,7 +185,7 @@ export default function GlobalActivityLayer() {
             onClick={dismissFlash}
             className={cn(
               'pointer-events-auto flex max-w-full items-center gap-2 rounded-full border px-4 py-2.5 text-left text-[11px] font-bold shadow-[0_12px_30px_rgba(0,0,0,0.4)] backdrop-blur-xl',
-              flash.kind === 'error' ? 'border-red-400/30 bg-[#1A0909]/95 text-red-100' : flash.kind === 'success' ? 'border-[#15EA3E]/35 bg-[#06150A]/95 text-white' : 'border-white/12 bg-[#101510]/95 text-white'
+              'af-light-on-dark', flash.kind === 'error' ? 'border-red-400/30 bg-[#1A0909]/95 text-red-100' : flash.kind === 'success' ? 'border-[#15EA3E]/35 bg-[#06150A]/95 text-white' : 'border-white/12 bg-[#101510]/95 text-white'
             )}
           >
             {flash.kind === 'success' ? <CheckCircle2 size={15} className="shrink-0 text-[#15EA3E]" /> : <Info size={15} className="shrink-0 text-[#15EA3E]" />}

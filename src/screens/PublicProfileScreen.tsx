@@ -30,6 +30,7 @@ import {
   Youtube
 } from 'lucide-react';
 import { AfriZiaIcon } from '../components/AfriZiaIcon';
+import AppFramePortal from '../components/AppFramePortal';
 import { AfriZiaLoadingState } from '../components/AfriZiaLottie';
 import { AfriZiaUserProfile } from '../hooks/useFirebaseAuth';
 import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
@@ -883,7 +884,7 @@ export default function PublicProfileScreen() {
       )}
 
       {sheet && publicProfile && (
-        <div className="absolute inset-0 z-50 flex items-end bg-black/60" onClick={() => setSheet(null)}>
+        <AppFramePortal><div className="app-sheet-backdrop absolute inset-0 z-[70] flex items-end bg-black/60" onClick={() => setSheet(null)}>
           <div
             role="dialog"
             aria-modal="true"
@@ -990,7 +991,7 @@ export default function PublicProfileScreen() {
               </div>
             )}
           </div>
-        </div>
+        </div></AppFramePortal>
       )}
     </main>
   );
