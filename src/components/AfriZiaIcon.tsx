@@ -1,7 +1,7 @@
 import React from 'react';
 import { cn } from '../lib/utils';
 
-export type AfriSellIconName =
+export type AfriZiaIconName =
   | 'hub'
   | 'market'
   | 'cart'
@@ -58,13 +58,13 @@ export type AfriSellIconName =
   | 'settings'
   | 'edit';
 
-interface AfriSellIconProps {
-  name: AfriSellIconName;
+interface AfriZiaIconProps {
+  name: AfriZiaIconName;
   size?: number;
   className?: string;
 }
 
-const paths: Record<AfriSellIconName, React.ReactNode> = {
+const paths: Record<AfriZiaIconName, React.ReactNode> = {
   home: (
     <>
       <path d="M4.5 11.2 12 5l7.5 6.2" />
@@ -112,12 +112,16 @@ const paths: Record<AfriSellIconName, React.ReactNode> = {
       <circle cx="12" cy="12" r="1.6" />
     </>
   ),
+  // Sac Zando (même dessin que l'icône officielle de la marketplace) : poignées intérieures, cercle central, deux points.
   market: (
     <>
-      <path d="M6 9.5h12l-1.1 9.2a2 2 0 0 1-2 1.8H9.1a2 2 0 0 1-2-1.8L6 9.5Z" />
-      <path d="M8.2 9.5a3.8 3.8 0 0 1 7.6 0" />
-      <circle cx="9" cy="15.2" r="1" />
-      <circle cx="15" cy="15.2" r="1" />
+      <path d="M5.8 6.2h12.4l1.1 13.1a1.2 1.2 0 0 1-1.2 1.3H5.9a1.2 1.2 0 0 1-1.2-1.3L5.8 6.2Z" />
+      <path d="M9.9 6.2 9.1 8.1M14.1 6.2l.8 1.9" />
+      <circle cx="8.8" cy="9.1" r="0.9" />
+      <circle cx="15.2" cy="9.1" r="0.9" />
+      <circle cx="12" cy="13.6" r="2.9" />
+      <circle cx="8" cy="17.9" r="0.55" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="17.9" r="0.55" fill="currentColor" stroke="none" />
     </>
   ),
   cart: (
@@ -447,7 +451,7 @@ const paths: Record<AfriSellIconName, React.ReactNode> = {
   ),
 };
 
-export function AfriSellIcon({ name, size = 20, className }: AfriSellIconProps) {
+export function AfriZiaIcon({ name, size = 20, className }: AfriZiaIconProps) {
   return (
     <svg
       viewBox="0 0 24 24"

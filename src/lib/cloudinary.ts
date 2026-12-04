@@ -1,7 +1,9 @@
 import { apiRequest } from '../domains/shared/apiClient';
 import { isTauriNative } from './nativePlatform';
+import { createOfflineUpload, removeOfflineUpload, updateOfflineUpload } from './offlineCache';
+import { getMediaFileKind, isBrowserCompressibleImage } from './mediaFile';
 
-export type CloudinaryResourceType = 'image' | 'video';
+export type CloudinaryResourceType = 'image' | 'video' | 'raw';
 
 export interface CloudinaryUploadResult {
   provider: 'cloudinary';
@@ -49,15 +51,119 @@ const getCloudinarySignUploadEndpoint = () => {
 };
 
 const getResourceType = (file: File): CloudinaryResourceType => {
-  if (file.type.startsWith('image/')) return 'image';
-  if (file.type.startsWith('video/')) return 'video';
+  const mediaKind = getMediaFileKind(file);
+  if (mediaKind) return mediaKind;
   throw new Error('Le fichier doit être une image ou une video.');
 };
+
+const getUploadResourceType = (file: File, allowRaw: boolean): CloudinaryResourceType => {
+  const mediaKind = getMediaFileKind(file);
+  if (mediaKind) return mediaKind;
+  if (allowRaw) return 'raw';
+  throw new Error('Le fichier doit être une image ou une video.');
+};
+
+const UPLOAD_ATTEMPTS = 3;
+const UPLOAD_TIMEOUT_MS = 60_000;
+
+const pause = (milliseconds: number) => new Promise<void>((resolve) => window.setTimeout(resolve, milliseconds));
+
+const waitForConnection = async (timeoutMs = 15_000) => {
+  if (typeof navigator === 'undefined' || navigator.onLine !== false) return true;
+
+  return new Promise<boolean>((resolve) => {
+    const timer = window.setTimeout(() => finish(false), timeoutMs);
+    const finish = (connected: boolean) => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', onOnline);
+      resolve(connected);
+    };
+    const onOnline = () => finish(true);
+    window.addEventListener('online', onOnline, { once: true });
+  });
+};
+
+const fetchWithUploadTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = UPLOAD_TIMEOUT_MS) => {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error('Le transfert a pris trop de temps. Vérifie ta connexion puis réessaie.');
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timer);
+  }
+};
+
+const isRetryableUploadError = (error: unknown) => {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+  return !/(invalid|format|non pris en charge|doit être|cloudinary doit|too large|trop lourd)/.test(message);
+};
+
+type UploadFraction = (fraction: number) => void;
+
+// Sur les réseaux lents, un délai global coupe les gros fichiers qui avancent pourtant.
+// On n'abandonne que si plus aucun octet ne part pendant UPLOAD_STALL_MS.
+const UPLOAD_STALL_MS = 45_000;
+const UPLOAD_MAX_DURATION_MS = 20 * 60_000;
+
+const canUseXhrUpload = () => typeof XMLHttpRequest !== 'undefined';
+
+const postFormWithProgress = (
+  url: string,
+  body: FormData,
+  onFraction?: UploadFraction,
+  headers: Record<string, string> = {}
+) => new Promise<{ ok: boolean; payload: Record<string, unknown> | null }>((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  let lastActivityAt = Date.now();
+  const startedAt = lastActivityAt;
+  let settled = false;
+  const watchdog = window.setInterval(() => {
+    const now = Date.now();
+    if (now - lastActivityAt > UPLOAD_STALL_MS || now - startedAt > UPLOAD_MAX_DURATION_MS) {
+      finish(() => reject(new Error('Le transfert a pris trop de temps. Vérifie ta connexion puis réessaie.')));
+      xhr.abort();
+    }
+  }, 2_000);
+  const finish = (callback: () => void) => {
+    if (settled) return;
+    settled = true;
+    window.clearInterval(watchdog);
+    callback();
+  };
+
+  xhr.open('POST', url);
+  Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+  xhr.upload.onprogress = (event) => {
+    lastActivityAt = Date.now();
+    if (event.lengthComputable && event.total > 0) onFraction?.(event.loaded / event.total);
+  };
+  xhr.onprogress = () => {
+    lastActivityAt = Date.now();
+  };
+  xhr.onload = () => finish(() => {
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = JSON.parse(xhr.responseText || 'null');
+    } catch {
+      payload = null;
+    }
+    resolve({ ok: xhr.status >= 200 && xhr.status < 300, payload });
+  });
+  xhr.onerror = () => finish(() => reject(new Error('Failed to fetch')));
+  xhr.onabort = () => finish(() => reject(new Error('Envoi interrompu (abort).')));
+  xhr.send(body);
+});
 
 const uploadChunkedToCloudinary = async (
   file: File,
   signedUpload: SignedUploadPayload,
-  resourceType: CloudinaryResourceType
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
 ) => {
   const chunkSize = 6 * 1024 * 1024;
   const uploadId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -83,17 +189,29 @@ const uploadChunkedToCloudinary = async (
     formData.append('folder', signedUpload.folder);
     formData.append('public_id', signedUpload.publicId);
 
-    const response = await fetch(`https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`, {
-      method: 'POST',
-      headers: {
-        'X-Unique-Upload-Id': uploadId,
-        'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
-      },
-      body: formData
-    });
-
-    lastPayload = await response.json().catch(() => null);
-    if (!response.ok) {
+    const chunkUrl = `https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`;
+    const chunkHeaders = {
+      'X-Unique-Upload-Id': uploadId,
+      'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
+    };
+    let chunkOk: boolean;
+    if (canUseXhrUpload()) {
+      const result = await postFormWithProgress(chunkUrl, formData, (fraction) => {
+        onFraction?.((start + fraction * (end - start)) / file.size);
+      }, chunkHeaders);
+      chunkOk = result.ok;
+      lastPayload = result.payload as typeof lastPayload;
+    } else {
+      const response = await fetchWithUploadTimeout(chunkUrl, {
+        method: 'POST',
+        headers: chunkHeaders,
+        body: formData
+      });
+      chunkOk = response.ok;
+      lastPayload = await response.json().catch(() => null);
+    }
+    onFraction?.(end / file.size);
+    if (!chunkOk) {
       const cloudinaryError = typeof lastPayload?.error === 'string'
         ? lastPayload.error
         : lastPayload?.error?.message;
@@ -105,7 +223,7 @@ const uploadChunkedToCloudinary = async (
 };
 
 export async function compressImageForCloudinary(file: File, maxBytes = 9 * 1024 * 1024): Promise<File> {
-  if (!file.type.startsWith('image/') || file.size <= maxBytes) return file;
+  if (!isBrowserCompressibleImage(file) || file.size <= maxBytes) return file;
 
   const image = new Image();
   const objectUrl = URL.createObjectURL(file);
@@ -139,13 +257,17 @@ export async function compressImageForCloudinary(file: File, maxBytes = 9 * 1024
   }
 }
 
-export async function uploadMediaToCloudinary(file: File, ownerId: string): Promise<CloudinaryUploadResult> {
+async function uploadCloudinaryFile(
+  file: File,
+  ownerId: string,
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
+): Promise<CloudinaryUploadResult> {
   if (!isCloudinaryReady()) {
     throw new Error('Cloudinary doit avoir VITE_CLOUDINARY_CLOUD_NAME configuré.');
   }
 
-  const safeFile = await compressImageForCloudinary(file);
-  const resourceType = getResourceType(safeFile);
+  const safeFile = resourceType === 'image' ? await compressImageForCloudinary(file) : file;
   const signedUpload = await apiRequest<SignedUploadPayload>(getCloudinarySignUploadEndpoint(), {
     service: 'media',
     method: 'POST',
@@ -165,7 +287,7 @@ export async function uploadMediaToCloudinary(file: File, ownerId: string): Prom
   }
 
   const payload = safeFile.size > 9 * 1024 * 1024
-    ? await uploadChunkedToCloudinary(safeFile, signedUpload, resourceType)
+    ? await uploadChunkedToCloudinary(safeFile, signedUpload, resourceType, onFraction)
     : await (async () => {
       const formData = new FormData();
       formData.append('file', safeFile);
@@ -175,12 +297,24 @@ export async function uploadMediaToCloudinary(file: File, ownerId: string): Prom
       formData.append('folder', signedUpload.folder);
       formData.append('public_id', signedUpload.publicId);
 
-      const response = await fetch(`https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`, {
-        method: 'POST',
-        body: formData
-      });
+      const uploadUrl = `https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`;
+      let responseOk: boolean;
+      let rawPayload: unknown;
+      if (canUseXhrUpload()) {
+        const result = await postFormWithProgress(uploadUrl, formData, onFraction);
+        responseOk = result.ok;
+        rawPayload = result.payload;
+      } else {
+        const response = await fetchWithUploadTimeout(uploadUrl, {
+          method: 'POST',
+          body: formData
+        });
+        responseOk = response.ok;
+        rawPayload = await response.json().catch(() => null);
+      }
+      onFraction?.(1);
 
-      const nextPayload = await response.json().catch(() => null) as {
+      const nextPayload = rawPayload as {
         secure_url?: string;
         public_id?: string;
         resource_type?: CloudinaryResourceType;
@@ -192,7 +326,7 @@ export async function uploadMediaToCloudinary(file: File, ownerId: string): Prom
         error?: { message?: string } | string;
       } | null;
 
-      if (!response.ok) {
+      if (!responseOk) {
         const cloudinaryError = typeof nextPayload?.error === 'string'
           ? nextPayload.error
           : nextPayload?.error?.message;
@@ -234,3 +368,112 @@ export async function uploadMediaToCloudinary(file: File, ownerId: string): Prom
     duration: typedPayload.duration
   };
 }
+
+async function uploadWithRecovery(
+  file: File,
+  ownerId: string,
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
+): Promise<CloudinaryUploadResult> {
+  const uploadId = await createOfflineUpload({
+    ownerId,
+    resourceType,
+    file,
+    fileName: file.name || `${resourceType}-${Date.now()}`,
+    mimeType: file.type || 'application/octet-stream'
+  });
+  let lastError: unknown;
+
+  for (let attempt = 1; attempt <= UPLOAD_ATTEMPTS; attempt += 1) {
+    const connected = await waitForConnection();
+    if (!connected) {
+      lastError = new Error('Connexion indisponible. Le fichier reste prêt à être renvoyé.');
+    } else {
+      await updateOfflineUpload(uploadId, { status: 'uploading', attempts: attempt, lastError: '' });
+      try {
+        // A new signature is obtained on every attempt because Cloudinary signatures expire.
+        onFraction?.(0);
+        const result = await uploadCloudinaryFile(file, ownerId, resourceType, onFraction);
+        await removeOfflineUpload(uploadId);
+        return result;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+
+    await updateOfflineUpload(uploadId, {
+      status: 'failed',
+      attempts: attempt,
+      lastError: lastError instanceof Error ? lastError.message : 'Transfert impossible'
+    });
+
+    if (attempt < UPLOAD_ATTEMPTS && isRetryableUploadError(lastError)) {
+      await pause(attempt * 900);
+      continue;
+    }
+    break;
+  }
+
+  const detail = lastError instanceof Error ? lastError.message : 'Transfert impossible.';
+  throw new Error(`${detail} Le fichier est conservé localement pour une nouvelle tentative.`);
+}
+
+export async function uploadMediaToCloudinary(file: File, ownerId: string, onFraction?: UploadFraction): Promise<CloudinaryUploadResult> {
+  return uploadWithRecovery(file, ownerId, getResourceType(file), onFraction);
+}
+
+export async function uploadDigitalAssetToCloudinary(file: File, ownerId: string, onFraction?: UploadFraction): Promise<CloudinaryUploadResult> {
+  return uploadWithRecovery(file, ownerId, getUploadResourceType(file, true), onFraction);
+}
+
+type UploadBatchOptions = {
+  concurrency?: number;
+  onProgress?: (completed: number, total: number) => void;
+  /** Progression globale en octets, pondérée par la taille des fichiers (0 à 1). */
+  onBytesProgress?: (fraction: number) => void;
+};
+
+const uploadBatch = async (
+  files: File[],
+  upload: (file: File, onFraction?: UploadFraction) => Promise<CloudinaryUploadResult>,
+  options: UploadBatchOptions = {}
+) => {
+  const results = new Array<CloudinaryUploadResult>(files.length);
+  const concurrency = Math.max(1, Math.min(options.concurrency || 2, 2));
+  let cursor = 0;
+  let completed = 0;
+  const weights = files.map((file) => Math.max(1, file.size || 1));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const fractions = files.map(() => 0);
+  const reportBytes = () => {
+    if (!options.onBytesProgress) return;
+    const done = fractions.reduce((sum, fraction, index) => sum + fraction * weights[index], 0);
+    options.onBytesProgress(Math.min(1, done / totalWeight));
+  };
+
+  const worker = async () => {
+    while (cursor < files.length) {
+      const index = cursor;
+      cursor += 1;
+      results[index] = await upload(files[index], (fraction) => {
+        fractions[index] = Math.max(0, Math.min(1, fraction));
+        reportBytes();
+      });
+      fractions[index] = 1;
+      reportBytes();
+      completed += 1;
+      options.onProgress?.(completed, files.length);
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, () => worker()));
+  return results;
+};
+
+export const uploadMediaBatchToCloudinary = (files: File[], ownerId: string, options?: UploadBatchOptions) => (
+  uploadBatch(files, (file, onFraction) => uploadMediaToCloudinary(file, ownerId, onFraction), options)
+);
+
+export const uploadDigitalAssetBatchToCloudinary = (files: File[], ownerId: string, options?: UploadBatchOptions) => (
+  uploadBatch(files, (file, onFraction) => uploadDigitalAssetToCloudinary(file, ownerId, onFraction), options)
+);

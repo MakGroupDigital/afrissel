@@ -1,11 +1,15 @@
 import React, { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { get, off, onValue, push, ref, runTransaction, serverTimestamp, set, update } from 'firebase/database';
-import { AfriSellIcon, AfriSellIconName } from '../components/AfriSellIcon';
-import { AfriChatContact, AfriChatMessage, AfriChatThread, formatChatTime, useAfriChat } from '../hooks/useAfriChat';
+import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
+import { AfriZiaLoadingState } from '../components/AfriZiaLottie';
+import { AfriChatContact, AfriChatMessage, AfriChatThread, formatChatTime, isChatPresenceVisible, setChatPresenceVisible, useAfriChat } from '../hooks/useAfriChat';
+import { showComingSoon, showFlash } from '../store/useNotificationCenter';
+import { shareLink } from '../lib/shareLink';
 import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
 import { isCloudinaryReady, uploadMediaToCloudinary } from '../lib/cloudinary';
 import { realtimeDb } from '../lib/firebase';
+import { getMediaFileKind } from '../lib/mediaFile';
 import { cn } from '../lib/utils';
 
 type ChatSpace = 'chat' | 'story' | 'village' | 'call';
@@ -38,7 +42,7 @@ const translateAfriChatText = (value: string) => {
     .replace(/\bmarché\b/gi, 'market')
     .replace(/\bboutique\b/gi, 'shop');
 
-  return translated === trimmedValue ? `[Traduction AfriChat]\n${trimmedValue}` : translated;
+  return translated === trimmedValue ? `[Traduction ZikChat]\n${trimmedValue}` : translated;
 };
 
 type ContactPickerContact = {
@@ -119,7 +123,7 @@ const getThreadParticipantId = (thread: AfriChatThread, currentUserId?: string |
     .find((part) => part && part !== currentUserId && !part.startsWith('device_')) || '';
 };
 
-const chatSpaces: Array<{ id: ChatSpace; label: string; icon: AfriSellIconName }> = [
+const chatSpaces: Array<{ id: ChatSpace; label: string; icon: AfriZiaIconName }> = [
   { id: 'chat', label: 'Chat', icon: 'chat' },
   { id: 'story', label: 'Story', icon: 'video' },
   { id: 'village', label: 'Village', icon: 'hub' },
@@ -166,11 +170,15 @@ function Avatar({ title, src, size = 'md' }: { title: string; src?: string; size
   );
 }
 
-function EmptyState({ icon, title, body }: { icon: AfriSellIconName; title: string; body: string }) {
+function EmptyState({ icon, title, body }: { icon: AfriZiaIconName; title: string; body: string }) {
+  if (title === 'Chargement') {
+    return <AfriZiaLoadingState label="Chargement des discussions" className="min-h-[260px]" />;
+  }
+
   return (
     <div className="flex min-h-[260px] flex-col items-center justify-center px-8 text-center">
       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-gray-800 bg-[#0A0A0A] text-gray-400">
-        <AfriSellIcon name={icon} size={24} />
+        <AfriZiaIcon name={icon} size={24} />
       </div>
       <h3 className="text-sm font-black uppercase tracking-wide text-white">{title}</h3>
       <p className="mt-2 max-w-[260px] text-xs leading-relaxed text-gray-500">{body}</p>
@@ -178,13 +186,13 @@ function EmptyState({ icon, title, body }: { icon: AfriSellIconName; title: stri
   );
 }
 
-function ChatSpaceIcon({ id, icon, active }: { id: ChatSpace; icon: AfriSellIconName; active: boolean }) {
+function ChatSpaceIcon({ id, icon, active }: { id: ChatSpace; icon: AfriZiaIconName; active: boolean }) {
   return (
     <span className={cn(
       'relative flex h-8 w-8 items-center justify-center rounded-full transition-all',
       active ? 'text-[#15EA3E]' : 'text-white/42'
     )}>
-      <AfriSellIcon name={icon} size={18} />
+      <AfriZiaIcon name={icon} size={18} />
     </span>
   );
 }
@@ -200,23 +208,22 @@ function ThreadRow({ thread, active, currentUserId, onOpen }: { key?: React.Key;
       type="button"
       onClick={onOpen}
       className={cn(
-        'flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors',
+        'africhat-thread-row flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors',
         active
           ? 'border-[#15EA3E]/40 bg-[#15EA3E]/10'
           : 'border-gray-900 bg-[#050505] hover:border-gray-700 hover:bg-[#0A0A0A]'
       )}
     >
-      <Avatar title={thread.title} src={thread.avatarURL} />
+      <span className="relative shrink-0">
+        <Avatar title={thread.title} src={thread.avatarURL} />
+        {isConnected && (
+          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-black bg-[#15EA3E] shadow-[0_0_8px_rgba(21,234,62,0.7)]" aria-label="En ligne" />
+        )}
+      </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2">
             <p className="truncate text-sm font-black text-white">{thread.title}</p>
-            {isConnected && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#15EA3E]/10 px-2 py-0.5 text-[8px] font-black uppercase tracking-wide text-[#15EA3E]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#15EA3E] shadow-[0_0_8px_rgba(21,234,62,0.7)]" />
-                Connecté
-              </span>
-            )}
           </div>
           <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-gray-600">
             {formatChatTime(thread.lastMessageAt)}
@@ -254,17 +261,17 @@ function ContactRow({ contact, onOpen, disabled = false }: { key?: React.Key; co
       onClick={onOpen}
       disabled={disabled}
       className={cn(
-        'flex w-full items-center gap-3 rounded-2xl border border-gray-900 bg-[#050505] p-3 text-left transition-colors hover:border-gray-700 hover:bg-[#0A0A0A]',
+        'africhat-contact-row flex w-full items-center gap-3 rounded-2xl border border-gray-900 bg-[#050505] p-3 text-left transition-colors hover:border-gray-700 hover:bg-[#0A0A0A]',
         disabled && 'cursor-not-allowed opacity-55 hover:border-gray-900 hover:bg-[#050505]'
       )}
     >
       <Avatar title={contact.displayName} src={contact.avatarURL} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-black text-white">{contact.displayName}</p>
-        <p className="mt-1 truncate text-xs text-gray-500">{contact.status || 'Disponible sur AfriChat'}</p>
+        <p className="mt-1 truncate text-xs text-gray-500">{contact.status || 'Disponible sur ZikChat'}</p>
       </div>
       <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#15EA3E]/10 text-[#15EA3E]">
-        <AfriSellIcon name={disabled ? 'check' : 'send'} size={17} />
+        <AfriZiaIcon name={disabled ? 'check' : 'send'} size={17} />
       </div>
     </button>
   );
@@ -274,8 +281,8 @@ function MessageStatusTicks({ status }: { status?: AfriChatMessage['status'] }) 
   if (status === 'read') {
     return (
       <span className="relative inline-flex w-4 text-[#15EA3E]" aria-label="Lu">
-        <AfriSellIcon name="check" size={12} className="absolute left-0" />
-        <AfriSellIcon name="check" size={12} className="absolute left-1.5" />
+        <AfriZiaIcon name="check" size={12} className="absolute left-0" />
+        <AfriZiaIcon name="check" size={12} className="absolute left-1.5" />
       </span>
     );
   }
@@ -283,8 +290,8 @@ function MessageStatusTicks({ status }: { status?: AfriChatMessage['status'] }) 
   if (status === 'delivered') {
     return (
       <span className="relative inline-flex w-4 text-white/48" aria-label="Envoye">
-        <AfriSellIcon name="check" size={12} className="absolute left-0" />
-        <AfriSellIcon name="check" size={12} className="absolute left-1.5" />
+        <AfriZiaIcon name="check" size={12} className="absolute left-0" />
+        <AfriZiaIcon name="check" size={12} className="absolute left-1.5" />
       </span>
     );
   }
@@ -292,14 +299,14 @@ function MessageStatusTicks({ status }: { status?: AfriChatMessage['status'] }) 
   if (status === 'sent') {
     return (
       <span aria-label="Envoyé" className="inline-flex text-white/48">
-        <AfriSellIcon name="check" size={12} />
+        <AfriZiaIcon name="check" size={12} />
       </span>
     );
   }
 
   return (
     <span aria-label="En attente" className="inline-flex text-white/40">
-      <AfriSellIcon name="check" size={12} />
+      <AfriZiaIcon name="check" size={12} />
     </span>
   );
 }
@@ -310,7 +317,7 @@ function MessageText({ text }: { text: string }) {
   const parts = text.split(linkPattern).filter(Boolean);
 
   return (
-    <p className="whitespace-pre-wrap text-[13px] font-medium leading-relaxed">
+    <p className="africhat-message-text whitespace-pre-wrap text-[13px] font-medium leading-relaxed">
       {parts.map((part, index) => {
         const isLink = /^(https?:\/\/[^\s]+|\/chat\?village=[^\s]+)$/.test(part);
         if (!isLink) return <span key={`${part}-${index}`}>{part}</span>;
@@ -331,11 +338,20 @@ function MessageText({ text }: { text: string }) {
   );
 }
 
-function VoiceLineMessage({ src, isMine }: { src: string; isMine: boolean }) {
+const formatAudioClock = (seconds: number) => {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '0:00';
+  const whole = Math.round(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
+};
+
+// Message vocal façon WhatsApp : compact, avec la photo de l'expéditeur et la durée.
+function VoiceLineMessage({ src, isMine, avatarURL, senderName }: { src: string; isMine: boolean; avatarURL?: string; senderName?: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
-  const bars = [18, 34, 24, 42, 28, 50, 22, 38, 30, 46, 20, 36, 26, 44, 32, 24, 40, 28, 48, 22];
+  const [duration, setDuration] = useState(0);
+  const [currentTime, setCurrentTime] = useState(0);
+  const bars = [10, 18, 12, 22, 15, 26, 11, 20, 16, 24, 12, 19, 14, 23, 17, 12, 21, 15, 25, 11, 18, 13];
 
   const togglePlay = () => {
     const audio = audioRef.current;
@@ -347,51 +363,84 @@ function VoiceLineMessage({ src, isMine }: { src: string; isMine: boolean }) {
     audio.pause();
   };
 
+  const seek = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const audio = audioRef.current;
+    if (!audio || !audio.duration) {
+      togglePlay();
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    audio.currentTime = ratio * audio.duration;
+    if (audio.paused) void audio.play();
+  };
+
   return (
-    <div className={cn('flex w-[13.5rem] max-w-full items-center gap-2 py-1', isMine ? 'text-[#15EA3E]' : 'text-white/76')}>
+    <div className={cn(
+      'africhat-voice-bubble flex w-[15.5rem] max-w-full items-center gap-2 rounded-2xl border px-2 py-2',
+      isMine ? 'rounded-br-md border-[#15EA3E]/30 bg-[#0d2a14]' : 'rounded-bl-md border-white/10 bg-[#111611]'
+    )}>
+      <span className="relative shrink-0">
+        {avatarURL ? (
+          <img src={avatarURL} alt="" className="h-10 w-10 rounded-full object-cover" />
+        ) : (
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#15EA3E]/15 text-sm font-black text-[#15EA3E]">
+            {(senderName || 'A').slice(0, 1).toUpperCase()}
+          </span>
+        )}
+        <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#15EA3E] text-black">
+          <AfriZiaIcon name="mic" size={9} />
+        </span>
+      </span>
       <button
         type="button"
         onClick={togglePlay}
-        className={cn(
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-transform active:scale-95',
-          isMine ? 'bg-[#15EA3E] text-black' : 'bg-white/10 text-[#15EA3E]'
-        )}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#15EA3E] active:scale-95"
         aria-label={playing ? 'Mettre le vocal en pause' : 'Lire le vocal'}
       >
-        <AfriSellIcon name={playing ? 'signal' : 'play'} size={14} className={playing ? undefined : 'translate-x-[1px]'} />
+        {playing ? (
+          <span className="flex gap-[3px]"><span className="h-3.5 w-[3px] rounded bg-current" /><span className="h-3.5 w-[3px] rounded bg-current" /></span>
+        ) : (
+          <AfriZiaIcon name="play" size={16} className="translate-x-[1px]" />
+        )}
       </button>
-      <button type="button" onClick={togglePlay} className="min-w-0 flex-1" aria-label="Lire le message vocal">
-        <div className="flex h-9 items-center gap-[3px]">
+      <div className="min-w-0 flex-1">
+        <button type="button" onClick={seek} className="flex h-7 w-full items-center gap-[2px]" aria-label="Avancer dans le vocal">
           {bars.map((height, index) => {
-            const active = (index / bars.length) * 100 <= progress;
+            const active = ((index + 0.5) / bars.length) * 100 <= progress;
             return (
               <span
                 key={index}
-                className={cn(
-                  'w-[3px] rounded-full transition-all duration-150',
-                  active ? 'bg-[#15EA3E]' : isMine ? 'bg-[#15EA3E]/28' : 'bg-white/22',
-                  playing && 'animate-pulse'
-                )}
-                style={{
-                  height: `${playing ? Math.max(12, (height + ((index * 7 + Math.round(progress)) % 18)) % 52) : height}px`
-                }}
+                className={cn('w-[3px] rounded-full transition-colors', active ? 'bg-[#15EA3E]' : 'bg-white/28')}
+                style={{ height: `${height}px` }}
               />
             );
           })}
-        </div>
-      </button>
+        </button>
+        <p className="mt-0.5 text-[10px] font-bold text-white/50">{formatAudioClock(playing || currentTime ? currentTime : duration)}</p>
+      </div>
       <audio
         ref={audioRef}
         src={src}
+        preload="metadata"
+        onLoadedMetadata={(event) => {
+          const value = event.currentTarget.duration;
+          if (Number.isFinite(value)) setDuration(value);
+        }}
         onPlay={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         onEnded={() => {
           setPlaying(false);
           setProgress(0);
+          setCurrentTime(0);
         }}
         onTimeUpdate={(event) => {
           const audio = event.currentTarget;
-          setProgress(audio.duration ? (audio.currentTime / audio.duration) * 100 : 0);
+          setCurrentTime(audio.currentTime);
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            setDuration(audio.duration);
+            setProgress((audio.currentTime / audio.duration) * 100);
+          }
         }}
         className="hidden"
       />
@@ -399,17 +448,41 @@ function VoiceLineMessage({ src, isMine }: { src: string; isMine: boolean }) {
   );
 }
 
+// Réponse citée : le texte commence par « > Nom: extrait » puis une ligne vide.
+const REPLY_PREFIX = '> ';
+const splitReplyQuote = (text: string) => {
+  if (!text?.startsWith(REPLY_PREFIX)) return { quote: '', body: text || '' };
+  const separator = text.indexOf('\n\n');
+  if (separator < 0) return { quote: '', body: text };
+  return { quote: text.slice(REPLY_PREFIX.length, separator), body: text.slice(separator + 2) };
+};
+
 function MessageBubble({
   message,
   isMine,
-  onOpenKiss
+  onOpenKiss,
+  onOpenActions,
+  selectionMode = false,
+  selected = false,
+  pinned = false,
+  important = false,
+  avatarURL,
+  senderName
 }: {
   key?: React.Key;
   message: AfriChatMessage;
   isMine: boolean;
   onOpenKiss?: () => void;
+  onOpenActions?: () => void;
+  selectionMode?: boolean;
+  selected?: boolean;
+  pinned?: boolean;
+  important?: boolean;
+  avatarURL?: string;
+  senderName?: string;
 }) {
   const [showTranslation, setShowTranslation] = useState(false);
+  const { quote: replyQuote, body: messageBody } = splitReplyQuote(message.text);
   const canTranslate = Boolean(message.text?.trim()) && !['audio', 'kiss'].includes(message.type || 'text');
   const translatedText = canTranslate ? translateAfriChatText(message.text) : '';
   const messageBadge = message.type && message.type !== 'text' && message.type !== 'audio'
@@ -435,7 +508,7 @@ function MessageBubble({
   const isAudio = message.type === 'audio' && message.mediaUrl;
   const isFile = message.type === 'file';
   const isLocation = message.type === 'location';
-  const badgeIcon: AfriSellIconName = message.type === 'kiss'
+  const badgeIcon: AfriZiaIconName = message.type === 'kiss'
     ? 'kiss'
     : message.type === 'payment'
       ? 'pay'
@@ -457,13 +530,33 @@ function MessageBubble({
                       ? 'location'
                       : 'chat';
 
+  const handleBubbleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    if (!selectionMode && target.closest('a, button, video, audio, input, textarea')) return;
+    if (isKiss && !selectionMode) {
+      onOpenKiss?.();
+      return;
+    }
+    onOpenActions?.();
+  };
+
   return (
-    <div className={cn('flex w-full', isMine ? 'justify-end' : 'justify-start')}>
+    <div id={`msg-${message.id}`} className={cn('flex w-full scroll-mt-24 items-center gap-2', isMine ? 'justify-end' : 'justify-start')}>
+      {selectionMode && (
+        <span className={cn('flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', selected ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/30', isMine && 'order-first')}>
+          {selected && <AfriZiaIcon name="check" size={11} />}
+        </span>
+      )}
       <div
-        onClick={isKiss ? onOpenKiss : undefined}
+        onClick={handleBubbleClick}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onOpenActions?.();
+        }}
         className={cn(
-        isAudio ? 'max-w-[82%] px-1 py-1' : 'max-w-[82%] rounded-2xl border px-3.5 py-3',
-        isKiss ? 'text-left active:scale-[0.98]' : 'cursor-default text-left',
+        isAudio ? 'max-w-[86%] px-0 py-0' : 'max-w-[82%] rounded-2xl border px-3.5 py-3',
+        'cursor-pointer select-text text-left active:scale-[0.99]',
+        selected && 'ring-2 ring-[#15EA3E]/70 ring-offset-2 ring-offset-black',
         isAudio
           ? ''
           : isMine
@@ -472,14 +565,14 @@ function MessageBubble({
       )}>
         {messageBadge && (
           <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/10 bg-black/20 px-2 py-1 text-[9px] font-black uppercase tracking-[0.14em] text-[#15EA3E]">
-            <AfriSellIcon name={badgeIcon} size={12} />
+            <AfriZiaIcon name={badgeIcon} size={12} />
             {messageBadge}
           </div>
         )}
         {isKiss ? (
           <div className="flex items-center gap-3">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#15EA3E] text-black shadow-[0_0_26px_rgba(21,234,62,0.45)]">
-              <AfriSellIcon name="kiss" size={24} />
+              <AfriZiaIcon name="kiss" size={24} />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-black">Bisous reçu</span>
@@ -488,7 +581,7 @@ function MessageBubble({
           </div>
         ) : isImage ? (
           <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-            <img src={message.mediaUrl} alt={message.fileName || 'Photo AfriChat'} className="max-h-72 w-full object-cover" />
+            <img src={message.mediaUrl} alt={message.fileName || 'Photo ZikChat'} className="max-h-72 w-full object-cover" />
             {message.text && <span className="block px-3 py-2 text-[12px] font-semibold text-white/70">{message.text}</span>}
           </a>
         ) : isVideo ? (
@@ -497,7 +590,7 @@ function MessageBubble({
             {message.text && <p className="px-3 py-2 text-[12px] font-semibold text-white/70">{message.text}</p>}
           </div>
         ) : isAudio ? (
-          <VoiceLineMessage src={message.mediaUrl || ''} isMine={isMine} />
+          <VoiceLineMessage src={message.mediaUrl || ''} isMine={isMine} avatarURL={avatarURL} senderName={senderName} />
         ) : isFile ? (
           <a
             href={message.mediaUrl || undefined}
@@ -510,7 +603,7 @@ function MessageBubble({
             }}
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/8 text-[#15EA3E]">
-              <AfriSellIcon name="file" size={18} />
+              <AfriZiaIcon name="file" size={18} />
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-black">{message.fileName || message.text}</span>
@@ -520,7 +613,7 @@ function MessageBubble({
         ) : isLocation ? (
           <a href={message.text.replace('Position partagée: ', '')} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/25 p-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black">
-              <AfriSellIcon name="location" size={18} />
+              <AfriZiaIcon name="location" size={18} />
             </span>
             <span className="min-w-0">
               <span className="block text-sm font-black">Position partagée</span>
@@ -539,7 +632,14 @@ function MessageBubble({
             </div>
           </div>
         ) : (
-          <MessageText text={message.text} />
+          <>
+            {replyQuote && (
+              <div className="mb-2 rounded-lg border-l-4 border-[#15EA3E] bg-black/25 px-2 py-1.5">
+                <p className="line-clamp-3 text-[11px] font-semibold leading-snug text-white/60">{replyQuote}</p>
+              </div>
+            )}
+            <MessageText text={messageBody} />
+          </>
         )}
         {message.productId && (
           <p className="mt-2 rounded-xl bg-black/20 px-2 py-1 text-[10px] font-bold text-white/50">
@@ -553,10 +653,12 @@ function MessageBubble({
               onClick={() => setShowTranslation((current) => !current)}
               className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/18 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-white/55"
             >
-              <AfriSellIcon name="language" size={11} />
+              <AfriZiaIcon name="language" size={11} />
               {showTranslation ? 'Masquer' : 'Traduire'}
             </button>
           )}
+          {pinned && <span aria-label="Épinglé" title="Épinglé">📌</span>}
+          {important && <AfriZiaIcon name="star" size={11} className="fill-current text-[#FFD84D]" />}
           <span>{formatChatTime(message.createdAt)}</span>
           {isMine && <MessageStatusTicks status={message.status} />}
         </div>
@@ -581,59 +683,247 @@ function KissEffectOverlay({ effectKey }: { effectKey: number }) {
             animation: `story-kiss-float ${1300 + (index % 6) * 120}ms ease-out ${index * 38}ms forwards`
           }}
         >
-          <AfriSellIcon name="kiss" size={17} />
+          <AfriZiaIcon name="kiss" size={17} />
         </div>
       ))}
     </div>
   );
 }
 
-function ChatSettingsSheet({ onClose, onOpenScanner }: { onClose: () => void; onOpenScanner: () => void }) {
-  const settings = [
-    { icon: 'notifications' as AfriSellIconName, title: 'Notifications', body: 'Gérer les alertes des chats, groupes, villages, appels et stories.' },
-    { icon: 'shield' as AfriSellIconName, title: 'Confidentialité', body: "Contrôle qui peut te contacter, voir tes stories et t'inviter dans un Village." },
-    { icon: 'language' as AfriSellIconName, title: 'Traduction', body: 'Préparer la traduction instantanée des conversations AfriChat.' },
-    { icon: 'offline' as AfriSellIconName, title: 'Mode offline', body: 'Les messages en attente restent visibles avec un seul trait.' },
-    { icon: 'scan' as AfriSellIconName, title: 'Scanner utilisateur', body: 'Scanner un QR AfriChat depuis les paramètres.', action: onOpenScanner }
+type ChatTextSize = 'sm' | 'md' | 'lg';
+const CHAT_TEXT_SIZE_KEY = 'afrizia:chat-text-size';
+const CHAT_PREFS_EVENT = 'afrizia-chat-prefs-change';
+const readChatTextSize = (): ChatTextSize => {
+  const value = window.localStorage.getItem(CHAT_TEXT_SIZE_KEY);
+  return value === 'sm' || value === 'lg' ? value : 'md';
+};
+
+// Préférences locales par discussion (épinglés, importants, masqués, sourdine, effacement).
+type ChatLocalPrefs = {
+  pinned: Record<string, { messageId: string; text: string }>;
+  important: Record<string, { threadId: string; threadTitle: string; text: string; createdAt: number }>;
+  hidden: Record<string, true>;
+  muted: Record<string, true>;
+  clearedAt: Record<string, number>;
+};
+const CHAT_LOCAL_PREFS_KEY = 'afrizia:chat-local-prefs';
+const emptyChatPrefs = (): ChatLocalPrefs => ({ pinned: {}, important: {}, hidden: {}, muted: {}, clearedAt: {} });
+const readChatLocalPrefs = (uid?: string): ChatLocalPrefs => {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(`${CHAT_LOCAL_PREFS_KEY}:${uid || 'guest'}`) || '{}') as Partial<ChatLocalPrefs>;
+    return { ...emptyChatPrefs(), ...parsed };
+  } catch {
+    return emptyChatPrefs();
+  }
+};
+
+function ChatSettingsSheet({
+  onClose,
+  onOpenScanner,
+  onNavigate,
+  onInvite
+}: {
+  onClose: () => void;
+  onOpenScanner: () => void;
+  onNavigate: (path: string) => void;
+  onInvite: () => void;
+}) {
+  const [presenceVisible, setPresenceVisibleState] = useState(isChatPresenceVisible);
+  const [textSize, setTextSize] = useState<ChatTextSize>(readChatTextSize);
+  const soon = (feature: string) => () => showComingSoon(feature);
+  const go = (path: string) => () => {
+    onClose();
+    onNavigate(path);
+  };
+
+  const updateTextSize = (size: ChatTextSize) => {
+    window.localStorage.setItem(CHAT_TEXT_SIZE_KEY, size);
+    window.dispatchEvent(new Event(CHAT_PREFS_EVENT));
+    setTextSize(size);
+  };
+
+  const groups: { title: string; items: { icon: AfriZiaIconName; title: string; body: string; action?: () => void; control?: React.ReactNode }[] }[] = [
+    {
+      title: 'Général',
+      items: [
+        { icon: 'language', title: 'Langue', body: 'Langue de l’application et des menus.', action: go('/profile?panel=app') },
+        { icon: 'app', title: 'Thème', body: 'Mode clair ou sombre.', action: go('/profile?panel=app') }
+      ]
+    },
+    {
+      title: 'Paramètres du chat',
+      items: [
+        {
+          icon: 'chat',
+          title: 'Taille du texte',
+          body: 'Taille des messages dans les discussions.',
+          control: (
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {([['sm', 'Petit'], ['md', 'Moyen'], ['lg', 'Grand']] as [ChatTextSize, string][]).map(([size, label]) => (
+                <button key={size} type="button" onClick={() => updateTextSize(size)} className={cn('rounded-lg py-1.5 text-[10px] font-black', textSize === size ? 'bg-[#15EA3E] text-black' : 'bg-white/[0.06] text-white/60')}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )
+        },
+        { icon: 'edit', title: 'Police & espacement du texte', body: 'Police et interligne des messages.', action: soon('Police et espacement du texte') }
+      ]
+    },
+    {
+      title: 'Compte & confidentialité',
+      items: [
+        {
+          icon: 'signal',
+          title: 'Afficher ma connexion',
+          body: presenceVisible ? 'Tes contacts voient quand tu es en ligne (et tu vois les leurs).' : 'Masquée : personne ne voit ta connexion, tu ne vois pas celle des autres.',
+          action: () => {
+            const next = !presenceVisible;
+            setChatPresenceVisible(next);
+            setPresenceVisibleState(next);
+          },
+          control: (
+            <span className={cn('relative mt-2 inline-flex h-6 w-11 rounded-full transition-colors', presenceVisible ? 'bg-[#15EA3E]' : 'bg-white/15')}>
+              <span className={cn('absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform', presenceVisible ? 'translate-x-5' : 'translate-x-0.5')} />
+            </span>
+          )
+        },
+        { icon: 'shield', title: 'Confidentialité', body: 'Visibilité du profil, caméra, contacts, localisation.', action: go('/profile?panel=privacy') },
+        { icon: 'account', title: 'Sécurité du compte', body: 'Notifications de sécurité, appareils, déconnexion.', action: go('/profile?panel=security') },
+        { icon: 'close', title: 'Comptes bloqués', body: 'Personnes que tu as bloquées.', action: soon('Comptes bloqués') },
+        { icon: 'clock', title: 'Messages éphémères', body: 'Messages qui disparaissent automatiquement.', action: soon('Messages éphémères') }
+      ]
+    },
+    {
+      title: 'Discussions & personnalisation',
+      items: [
+        { icon: 'gallery', title: 'Thèmes & fonds d’écran', body: 'Thème des discussions et fond d’écran.', action: soon('Thèmes et fonds d’écran') },
+        { icon: 'app', title: 'Icône & thème de l’app', body: 'Personnaliser l’apparence de ZikChat.', action: soon('Icône et thème de l’app') },
+        { icon: 'eye', title: 'Accessibilité', body: 'Contraste, animations, bannière des messages épinglés.', action: soon('Accessibilité') }
+      ]
+    },
+    {
+      title: 'Notifications & stockage',
+      items: [
+        { icon: 'notifications', title: 'Notifications', body: 'Sonneries des messages, groupes et appels.', action: go('/profile?panel=notifications') },
+        { icon: 'offline', title: 'Stockage & données', body: 'Utilisation réseau, données hors ligne, cache.', action: go('/profile?panel=app') },
+        { icon: 'file', title: 'Corbeille', body: 'Messages et médias supprimés récemment.', action: soon('Corbeille') }
+      ]
+    },
+    {
+      title: 'Aide',
+      items: [
+        { icon: 'scan', title: 'Scanner un utilisateur', body: 'Scanner un QR AfriZia pour ajouter un contact.', action: () => { onOpenScanner(); onClose(); } },
+        { icon: 'contact', title: 'Inviter un nouveau contact', body: 'Partager ton lien ZikChat.', action: () => { onInvite(); onClose(); } },
+        { icon: 'comment', title: 'Aide et commentaires', body: 'Signaler un bug, proposer une idée, évaluer AfriZia.', action: go('/profile?panel=support') }
+      ]
+    }
   ];
 
   return (
-    <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-sm">
-      <section className="w-full rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
+    <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-sm" onClick={onClose}>
+      <section onClick={(event) => event.stopPropagation()} className="max-h-[88%] w-full overflow-y-auto rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">AfriChat</p>
-            <h2 className="mt-1 text-lg font-black text-white">Parametres</h2>
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">ZikChat</p>
+            <h2 className="mt-1 text-lg font-black text-white">Paramètres</h2>
           </div>
-          <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/55">
-            <AfriSellIcon name="close" size={14} />
+          <button type="button" onClick={onClose} className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/55" aria-label="Fermer">
+            <AfriZiaIcon name="close" size={14} />
           </button>
         </div>
-        <div className="grid gap-2">
-          {settings.map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              onClick={() => {
-                item.action?.();
-                if (item.action) onClose();
-              }}
-              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
-            >
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#15EA3E]/10 text-[#15EA3E]">
-                <AfriSellIcon name={item.icon} size={17} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-xs font-black text-white">{item.title}</span>
-                <span className="mt-0.5 block text-[10px] font-semibold leading-relaxed text-white/45">{item.body}</span>
-              </span>
-            </button>
+        <div className="space-y-4">
+          {groups.map((group) => (
+            <div key={group.title}>
+              <p className="mb-1.5 px-1 text-[9px] font-black uppercase tracking-[0.18em] text-white/40">{group.title}</p>
+              <div className="grid gap-1.5">
+                {group.items.map((item) => (
+                  <div key={item.title} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                    <button type="button" onClick={item.action} disabled={!item.action} className="flex w-full items-center gap-3 text-left disabled:cursor-default">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E]/10 text-[#15EA3E]">
+                        <AfriZiaIcon name={item.icon} size={16} />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-xs font-black text-white">{item.title}</span>
+                        <span className="mt-0.5 block text-[10px] font-semibold leading-relaxed text-white/45">{item.body}</span>
+                      </span>
+                      {item.control && item.action ? item.control : null}
+                    </button>
+                    {item.control && !item.action ? item.control : null}
+                  </div>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       </section>
     </div>
   );
 }
+
+type ChatSheetItem = { label: string; icon: AfriZiaIconName; onClick: () => void; danger?: boolean; hint?: string };
+
+function ChatActionSheet({
+  title,
+  subtitle,
+  items,
+  onClose,
+  children,
+  columns = 1
+}: {
+  title: string;
+  subtitle?: string;
+  items?: ChatSheetItem[];
+  onClose: () => void;
+  children?: React.ReactNode;
+  columns?: 1 | 4;
+}) {
+  return (
+    <div className="absolute inset-0 z-[60] flex items-end bg-black/55 backdrop-blur-sm" onClick={onClose}>
+      <section onClick={(event) => event.stopPropagation()} className="max-h-[85%] w-full overflow-y-auto rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            {subtitle && <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">{subtitle}</p>}
+            <h2 className="mt-0.5 truncate text-base font-black text-white">{title}</h2>
+          </div>
+          <button type="button" onClick={onClose} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 text-white/55" aria-label="Fermer">
+            <AfriZiaIcon name="close" size={14} />
+          </button>
+        </div>
+        {items && items.length > 0 && (
+          <div className={cn(columns === 4 ? 'grid grid-cols-4 gap-2' : 'grid gap-1')}>
+            {items.map((item) => (
+              <button
+                key={item.label}
+                type="button"
+                onClick={() => {
+                  onClose();
+                  item.onClick();
+                }}
+                className={cn(
+                  columns === 4
+                    ? 'flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] px-1 py-3 text-center'
+                    : 'flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-white/[0.05]',
+                  item.danger ? 'text-red-300' : 'text-white'
+                )}
+              >
+                <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-xl', item.danger ? 'bg-red-500/10 text-red-300' : 'bg-[#15EA3E]/10 text-[#15EA3E]')}>
+                  <AfriZiaIcon name={item.icon} size={16} />
+                </span>
+                <span className={cn('min-w-0', columns === 4 ? 'max-w-full truncate text-[9px] font-black' : 'flex-1 text-[13px] font-bold')}>{item.label}</span>
+                {item.hint && columns === 1 && <span className="shrink-0 text-[10px] font-black text-white/40">{item.hint}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        {children}
+      </section>
+    </div>
+  );
+}
+
+const CHAT_EMOJIS = ['😀', '😂', '🥰', '😍', '😎', '🤔', '😢', '😡', '👍', '👏', '🙏', '💪', '🔥', '🎉', '❤️', '💚', '✅', '👋', '🤝', '💯', '😅', '😴', '🤩', '😇', '🛒', '💰', '📦', '🚚', '📍', '⏰'];
+const SOCIAL_PREDEFINED_MESSAGES = ['Bonjour 👋', 'Merci beaucoup 🙏', 'D’accord ✅', 'J’arrive bientôt', 'On s’appelle ?', 'Bonne journée !'];
 
 export default function ChatRoom() {
   const { user, profile } = useFirebaseAuth();
@@ -651,7 +941,11 @@ export default function ChatRoom() {
     createCommunityThread,
     markThreadRead
   } = useAfriChat();
-  const [activeSpace, setActiveSpace] = useState<ChatSpace>('chat');
+  const [activeSpace, setActiveSpace] = useState<ChatSpace>(() => {
+    // Raccourcis externes (ex. « Story » depuis Créer) : /chat?space=story|village|call
+    const requested = new URLSearchParams(location.search).get('space');
+    return requested === 'story' || requested === 'village' || requested === 'call' ? requested : 'chat';
+  });
   const [activeThreadId, setActiveThreadId] = useState('');
   const [fallbackThread, setFallbackThread] = useState<AfriChatThread | null>(null);
   const [query, setQuery] = useState('');
@@ -698,6 +992,22 @@ export default function ChatRoom() {
   const [voiceElapsedSeconds, setVoiceElapsedSeconds] = useState(0);
   const [chatMode, setChatMode] = useState<'social' | 'pro'>('social');
   const [chatFilter, setChatFilter] = useState<ChatFilter>('all');
+  const [chatPrefs, setChatPrefs] = useState<ChatLocalPrefs>(() => readChatLocalPrefs(user?.uid));
+  const [chatTextSize, setChatTextSize] = useState<ChatTextSize>(readChatTextSize);
+  const [messageActionTarget, setMessageActionTarget] = useState<AfriChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<{ id: string; name: string; text: string } | null>(null);
+  const [editingMessage, setEditingMessage] = useState<AfriChatMessage | null>(null);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedMessageIds, setSelectedMessageIds] = useState<Record<string, true>>({});
+  const [forwardMessages, setForwardMessages] = useState<AfriChatMessage[]>([]);
+  const [chatSheet, setChatSheet] = useState<'plus' | 'more' | 'menu' | 'important' | 'call' | 'conversationMenu' | 'media' | 'villageNew' | null>(null);
+  const [messageSearchOpen, setMessageSearchOpen] = useState(false);
+  const [messageSearch, setMessageSearch] = useState('');
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [homeSearchOpen, setHomeSearchOpen] = useState(false);
+  const [callTab, setCallTab] = useState<'calls' | 'schedule' | 'favorites' | 'history'>('calls');
+  const [storyMenuOpen, setStoryMenuOpen] = useState(false);
+  const composerTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const storyInputRef = useRef<HTMLInputElement | null>(null);
   const chatCameraInputRef = useRef<HTMLInputElement | null>(null);
   const chatGalleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -852,12 +1162,19 @@ export default function ChatRoom() {
     ));
   }, [normalizedQuery, threads]);
 
+  // Séparation des communications : le mode pro regroupe les discussions liées à un produit ou au support.
+  const isBusinessConversation = (thread: AfriChatThread) => Boolean(thread.productId) || thread.type === 'support';
+  const modeThreadCounts = useMemo(() => ({
+    social: filteredThreads.filter((thread) => !isBusinessConversation(thread)).length,
+    pro: filteredThreads.filter(isBusinessConversation).length
+  }), [filteredThreads]);
   const visibleChatThreads = useMemo(() => {
-    if (chatFilter === 'unread') return filteredThreads.filter((thread) => Number(thread.unreadCount || 0) > 0);
-    if (chatFilter === 'read') return filteredThreads.filter((thread) => thread.lastMessage && Number(thread.unreadCount || 0) === 0);
+    const modeThreads = filteredThreads.filter((thread) => (chatMode === 'pro' ? isBusinessConversation(thread) : !isBusinessConversation(thread)));
+    if (chatFilter === 'unread') return modeThreads.filter((thread) => Number(thread.unreadCount || 0) > 0);
+    if (chatFilter === 'read') return modeThreads.filter((thread) => thread.lastMessage && Number(thread.unreadCount || 0) === 0);
     if (chatFilter === 'groups') return filteredKialandaThreads;
-    return filteredThreads;
-  }, [chatFilter, filteredKialandaThreads, filteredThreads]);
+    return modeThreads;
+  }, [chatFilter, chatMode, filteredKialandaThreads, filteredThreads]);
 
   const filteredVillageThreads = useMemo(() => {
     const villageThreads = threads.filter((thread) => thread.type === 'village');
@@ -924,7 +1241,7 @@ export default function ChatRoom() {
         alreadyViewed = Boolean(current);
         return current || {
           viewerId: user.uid,
-          viewerName: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+          viewerName: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
           viewedAt: Date.now()
         };
       });
@@ -982,9 +1299,9 @@ export default function ChatRoom() {
       const kissRef = push(ref(realtimeDb, `chatStoryKisses/${story.authorId}/${story.id}`));
       const contact: AfriChatContact = {
         id: story.authorId,
-        displayName: story.authorName || 'Utilisateur AfriSell',
+        displayName: story.authorName || 'Utilisateur AfriZia',
         avatarURL: story.authorAvatar,
-        status: 'Story AfriChat'
+        status: 'Story ZikChat'
       };
       const thread = await openDirectThread(contact);
 
@@ -992,7 +1309,7 @@ export default function ChatRoom() {
         [`chatStoryKisses/${story.authorId}/${story.id}/${kissRef.key}`]: {
           id: kissRef.key,
           senderId: user.uid,
-          senderName: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+          senderName: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
           createdAt: Date.now(),
           updatedAt: serverTimestamp()
         }
@@ -1023,9 +1340,9 @@ export default function ChatRoom() {
     try {
       const contact: AfriChatContact = {
         id: activeStory.authorId,
-        displayName: activeStory.authorName || 'Utilisateur AfriSell',
+        displayName: activeStory.authorName || 'Utilisateur AfriZia',
         avatarURL: activeStory.authorAvatar,
-        status: 'Story AfriChat'
+        status: 'Story ZikChat'
       };
       const thread = await openDirectThread(contact);
       if (!thread) throw new Error('Discussion introuvable.');
@@ -1101,7 +1418,7 @@ export default function ChatRoom() {
 
     const unsubscribe = watchThreadMessages(activeThreadId);
     markThreadRead(activeThreadId).catch((readError) => {
-      console.error('Marquage lecture AfriChat impossible:', readError);
+      console.error('Marquage lecture ZikChat impossible:', readError);
     });
 
     return unsubscribe;
@@ -1118,7 +1435,7 @@ export default function ChatRoom() {
 
     const readTimer = window.setTimeout(() => {
       markThreadRead(activeThreadId).catch((readError) => {
-        console.error('Marquage lecture AfriChat impossible:', readError);
+        console.error('Marquage lecture ZikChat impossible:', readError);
       });
     }, 120);
 
@@ -1178,8 +1495,8 @@ export default function ChatRoom() {
 
     const contact: AfriChatContact = {
       id: contactId,
-      displayName: params.get('name') || 'Freelance AfriSell',
-      status: params.get('status') || 'Disponible sur AfriSell',
+      displayName: params.get('name') || 'Freelance AfriZia',
+      status: params.get('status') || 'Disponible sur AfriZia',
       avatarURL: params.get('avatar') || undefined
     };
 
@@ -1207,6 +1524,13 @@ export default function ChatRoom() {
     setActiveSpace('village');
     openThread(villageThread);
   }, [location.search, threads, user?.uid]);
+
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get('space');
+    if (requested === 'story' || requested === 'village' || requested === 'call' || requested === 'chat') {
+      setActiveSpace(requested);
+    }
+  }, [location.search]);
 
   const importDeviceContacts = async () => {
     const contactNavigator = navigator as NavigatorWithContacts;
@@ -1343,7 +1667,7 @@ export default function ChatRoom() {
     try {
       const match = knownMatch || await findUserByIdentifier(cleanIdentifier);
       if (!match) {
-        setContactsStatus('Aucun utilisateur AfriSell trouvé avec cet identifiant.');
+        setContactsStatus('Aucun utilisateur AfriZia trouvé avec cet identifiant.');
         return;
       }
       if (match.id === user.uid) {
@@ -1351,9 +1675,9 @@ export default function ChatRoom() {
         return;
       }
 
-      const displayName = match.profile.businessName || match.profile.displayName || 'Utilisateur AfriSell';
+      const displayName = match.profile.businessName || match.profile.displayName || 'Utilisateur AfriZia';
       const avatarURL = match.profile.logoURL || match.profile.photoURL || '';
-      const currentUserName = profile?.displayName || user.displayName || 'Utilisateur AfriSell';
+      const currentUserName = profile?.displayName || user.displayName || 'Utilisateur AfriZia';
       const currentUserAvatar = profile?.photoURL || user.photoURL || '';
       const now = Date.now();
       const updates: Record<string, unknown> = {
@@ -1394,7 +1718,7 @@ export default function ChatRoom() {
     if (!user || !activeThread || activeThread.type !== 'village') return;
     const cleanIdentifier = extractContactIdentifier(villageInviteValue);
     if (!cleanIdentifier) {
-      showActionStatus('Entre un email, un numéro ou un identifiant AfriSell.');
+      showActionStatus('Entre un email, un numéro ou un identifiant AfriZia.');
       return;
     }
 
@@ -1424,7 +1748,7 @@ export default function ChatRoom() {
         return;
       }
 
-      const displayName = match.profile.businessName || match.profile.displayName || 'Utilisateur AfriSell';
+      const displayName = match.profile.businessName || match.profile.displayName || 'Utilisateur AfriZia';
       const avatarURL = match.profile.logoURL || match.profile.photoURL || '';
       const now = Date.now();
       const messageRef = push(ref(realtimeDb, `chatMessages/${activeThread.id}`));
@@ -1483,7 +1807,7 @@ export default function ChatRoom() {
   const acceptContactRequest = async (request: ContactRequest) => {
     if (!user) return;
 
-    const currentUserName = profile?.displayName || user.displayName || 'Utilisateur AfriSell';
+    const currentUserName = profile?.displayName || user.displayName || 'Utilisateur AfriZia';
     const currentUserAvatar = profile?.photoURL || user.photoURL || '';
     const updates: Record<string, unknown> = {
       [`chatContactRequests/${user.uid}/${request.fromId}/status`]: 'accepted',
@@ -1492,7 +1816,7 @@ export default function ChatRoom() {
         id: request.fromId,
         displayName: request.fromName,
         avatarURL: request.fromAvatar || '',
-        status: 'Contact AfriChat',
+        status: 'Contact ZikChat',
         requestStatus: 'accepted',
         updatedAt: serverTimestamp()
       },
@@ -1500,7 +1824,7 @@ export default function ChatRoom() {
         id: user.uid,
         displayName: currentUserName,
         avatarURL: currentUserAvatar,
-        status: 'Contact AfriChat',
+        status: 'Contact ZikChat',
         requestStatus: 'accepted',
         updatedAt: serverTimestamp()
       }
@@ -1561,7 +1885,7 @@ export default function ChatRoom() {
       }
 
       const detector = new BarcodeDetector({ formats: ['qr_code'] });
-      setQrStatus('Place le QR AfriSell dans le cadre.');
+      setQrStatus('Place le QR AfriZia dans le cadre.');
       qrScanTimerRef.current = window.setInterval(() => {
         const video = qrVideoRef.current;
         if (!video || !video.videoWidth) return;
@@ -1584,7 +1908,7 @@ export default function ChatRoom() {
     event.target.value = '';
     if (!file) return;
 
-    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) {
+    if (!getMediaFileKind(file)) {
       setStoryStatus('Choisis une image ou une vidéo.');
       return;
     }
@@ -1618,7 +1942,7 @@ export default function ChatRoom() {
       await set(storyRef, {
         id: storyRef.key,
         authorId: user.uid,
-        authorName: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+        authorName: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
         authorAvatar: profile?.photoURL || user.photoURL || '',
         caption: storyCaption.trim(),
         mediaUrl: upload.secureUrl || upload.mediaUrl,
@@ -1630,7 +1954,7 @@ export default function ChatRoom() {
       setStoryFile(null);
       setStoryPreview('');
       setStoryCaption('');
-      setStoryStatus('Story publiee dans AfriChat.');
+      setStoryStatus('Story publiee dans ZikChat.');
     } catch (storyError) {
       setStoryStatus(getChatActionErrorMessage(storyError, 'Publication story impossible.'));
     } finally {
@@ -1641,11 +1965,19 @@ export default function ChatRoom() {
   const submitMessage = async (event?: FormEvent) => {
     event?.preventDefault();
     if (!activeThread || !draft.trim() || sending) return;
+    if (editingMessage) {
+      await saveEditedMessage();
+      return;
+    }
 
     setSending(true);
     clearActionStatus();
     try {
-      await sendMessage(activeThread, draft);
+      const outgoing = replyTo
+        ? `${REPLY_PREFIX}${replyTo.name}: ${replyTo.text.replace(/\n+/g, ' ')}\n\n${draft.trim()}`
+        : draft;
+      await sendMessage(activeThread, outgoing);
+      setReplyTo(null);
       setDraft('');
       setDraftTranslation('');
       setTranslationEnabled(false);
@@ -1664,7 +1996,7 @@ export default function ChatRoom() {
     try {
       await sendMessage(activeThread, text, { type });
     } catch (messageError) {
-      showActionStatus(getChatActionErrorMessage(messageError, 'Action AfriChat impossible.'));
+      showActionStatus(getChatActionErrorMessage(messageError, 'Action ZikChat impossible.'));
     } finally {
       setSending(false);
     }
@@ -1831,7 +2163,8 @@ export default function ChatRoom() {
   const sendChatAttachment = async (file: File) => {
     if (!activeThread || !user || attaching) return;
 
-    const isMedia = file.type.startsWith('image/') || file.type.startsWith('video/');
+    const mediaKind = getMediaFileKind(file);
+    const isMedia = Boolean(mediaKind);
     setAttaching(true);
     clearActionStatus();
 
@@ -1845,7 +2178,7 @@ export default function ChatRoom() {
         if (!mediaUrl) {
           throw new Error('Fichier trop lourd pour l’envoi local. Active Cloudinary ou choisis un média plus léger.');
         }
-        const messageType = (upload?.resourceType || (file.type.startsWith('video/') ? 'video' : 'image')) === 'video' ? 'video' : 'image';
+        const messageType = (upload?.resourceType || mediaKind) === 'video' ? 'video' : 'image';
         await sendMessage(
           activeThread,
           `${messageType === 'video' ? 'Vidéo' : 'Photo'}: ${file.name}`,
@@ -1925,12 +2258,12 @@ export default function ChatRoom() {
         nextSpace: 'village' as ChatSpace
       },
       kyaghanda: {
-        title: 'Kialanda Business',
+        title: 'Kyaghanda Business',
         status: 'Groupe privé',
         nextSpace: 'chat' as ChatSpace
       },
       support: {
-        title: 'Support AfriSell',
+        title: 'Support AfriZia',
         status: 'Assistance',
         nextSpace: 'chat' as ChatSpace
       }
@@ -1959,20 +2292,313 @@ export default function ChatRoom() {
     }
 
     if (activeSpace === 'village') {
-      void createThread('village', {
-        title: 'Village privé',
-        status: 'Accès restreint',
-        nextSpace: 'village'
-      });
+      setChatSheet('villageNew');
       return;
     }
 
     if (activeSpace === 'call') {
-      showActionStatus('Appels AfriChat en préparation.', 'success', true);
+      showActionStatus('Appels ZikChat en préparation.', 'success', true);
       return;
     }
 
     setShowAddContactPanel(true);
+  };
+
+
+  // ---- ZikChat : préférences locales, actions sur les messages, export ----
+  useEffect(() => {
+    setChatPrefs(readChatLocalPrefs(user?.uid));
+  }, [user?.uid]);
+
+  useEffect(() => {
+    const syncPrefs = () => setChatTextSize(readChatTextSize());
+    window.addEventListener(CHAT_PREFS_EVENT, syncPrefs);
+    return () => window.removeEventListener(CHAT_PREFS_EVENT, syncPrefs);
+  }, []);
+
+  useEffect(() => {
+    const textarea = composerTextareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = 'auto';
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 168)}px`;
+  }, [draft]);
+
+  useEffect(() => {
+    // Lien de message copié : /chat?thread=<id>&message=<id>
+    const params = new URLSearchParams(location.search);
+    const threadId = params.get('thread');
+    if (!threadId || !threads.some((thread) => thread.id === threadId)) return;
+    setActiveSpace('chat');
+    setActiveThreadId(threadId);
+    const messageId = params.get('message');
+    if (messageId) window.setTimeout(() => document.getElementById(`msg-${messageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 600);
+  }, [location.search, threads.length]);
+
+  useEffect(() => {
+    setReplyTo(null);
+    setEditingMessage(null);
+    setSelectionMode(false);
+    setSelectedMessageIds({});
+    setMessageSearchOpen(false);
+    setMessageSearch('');
+    setShowEmojiPicker(false);
+  }, [activeThreadId]);
+
+  const updateChatPrefs = (updater: (current: ChatLocalPrefs) => ChatLocalPrefs) => {
+    setChatPrefs((current) => {
+      const next = updater(current);
+      try {
+        window.localStorage.setItem(`${CHAT_LOCAL_PREFS_KEY}:${user?.uid || 'guest'}`, JSON.stringify(next));
+      } catch {
+        // stockage plein : la préférence reste valable pour la session
+      }
+      return next;
+    });
+  };
+
+  const getMessageTime = (message: AfriChatMessage) => {
+    const value = message.createdAt;
+    if (typeof value === 'number') return value;
+    if (typeof value === 'string') return Date.parse(value) || 0;
+    return Number(value?.seconds || 0) * 1000;
+  };
+
+  const activeThreadKey = activeThread?.id || '';
+  const visibleMessages = useMemo(() => {
+    const clearedAt = chatPrefs.clearedAt[activeThreadKey] || 0;
+    const search = messageSearch.trim().toLowerCase();
+    return messages.filter((message) => (
+      !chatPrefs.hidden[message.id]
+      && (!clearedAt || getMessageTime(message) > clearedAt)
+      && (!search || `${message.text} ${message.fileName || ''}`.toLowerCase().includes(search))
+    ));
+  }, [activeThreadKey, chatPrefs.clearedAt, chatPrefs.hidden, messageSearch, messages]);
+  const activePinned = activeThreadKey ? chatPrefs.pinned[activeThreadKey] : undefined;
+  const importantEntries: Array<[string, ChatLocalPrefs['important'][string]]> = Object.entries(chatPrefs.important);
+  const activeImportantMessages = importantEntries.filter(([, item]) => item.threadId === activeThreadKey);
+  const isThreadMuted = Boolean(activeThreadKey && chatPrefs.muted[activeThreadKey]);
+  const isBusinessThread = Boolean(activeThread?.productId) || isActiveVillage || chatMode === 'pro';
+  const selectedMessages = visibleMessages.filter((message) => selectedMessageIds[message.id]);
+  const myDisplayName = profile?.displayName || user?.displayName || 'Moi';
+  const myAvatarURL = profile?.photoURL || user?.photoURL || '';
+
+  const getSenderName = (message: AfriChatMessage) => (
+    message.senderId === user?.uid ? myDisplayName : activeThread?.participantName || activeThread?.title || 'Contact'
+  );
+
+  const getMessagePlainText = (message: AfriChatMessage) => {
+    const { body } = splitReplyQuote(message.text || '');
+    return body || message.fileName || message.mediaUrl || '';
+  };
+
+  const copyToClipboard = async (value: string, successMessage: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      showFlash(successMessage, 'success');
+    } catch {
+      showFlash('Copie impossible sur cet appareil.', 'error');
+    }
+  };
+
+  const inviteToZikChat = async () => {
+    if (!user) return;
+    try {
+      const result = await shareLink({
+        url: `/chat?contact=${encodeURIComponent(user.uid)}&name=${encodeURIComponent(myDisplayName)}`,
+        title: 'Rejoins-moi sur ZikChat',
+        text: `${myDisplayName} t'invite à discuter sur ZikChat (AfriZia).`
+      });
+      if (result === 'copied') showFlash('Lien d’invitation copié.', 'success');
+    } catch (shareError) {
+      if (!(shareError instanceof DOMException && shareError.name === 'AbortError')) showFlash('Invitation impossible pour le moment.', 'error');
+    }
+  };
+
+  const downloadTextFile = (fileName: string, content: string) => {
+    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+    const objectURL = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = objectURL;
+    anchor.download = fileName;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(objectURL), 1000);
+  };
+
+  const exportConversation = () => {
+    if (!activeThread) return;
+    const lines = visibleMessages.map((message) => {
+      const time = getMessageTime(message);
+      const stamp = time ? new Date(time).toLocaleString('fr-FR') : '';
+      const media = message.mediaUrl && !message.mediaUrl.startsWith('data:') ? ` [${message.mediaUrl}]` : '';
+      return `[${stamp}] ${getSenderName(message)} : ${getMessagePlainText(message)}${media}`;
+    });
+    downloadTextFile(`zikchat-${activeThread.title.replace(/[^\w-]+/g, '-').toLowerCase()}.txt`, [`Discussion ZikChat : ${activeThread.title}`, '', ...lines].join('\n'));
+    showFlash('Discussion exportée.', 'success');
+  };
+
+  const exportThreadList = () => {
+    const lines = threads.map((thread) => `${thread.title} — ${thread.lastMessage || 'Aucun message'} (${formatChatTime(thread.lastMessageAt)})`);
+    downloadTextFile('zikchat-discussions.txt', ['Mes discussions ZikChat', '', ...lines].join('\n'));
+    showFlash('Liste des discussions exportée.', 'success');
+  };
+
+  const clearConversationForMe = () => {
+    if (!activeThread || !window.confirm('Effacer cette discussion sur cet appareil ? Ton contact garde ses messages.')) return;
+    const threadId = activeThread.id;
+    updateChatPrefs((current) => ({ ...current, clearedAt: { ...current.clearedAt, [threadId]: Date.now() } }));
+    showFlash('Discussion effacée sur cet appareil.', 'success');
+  };
+
+  const toggleThreadMute = () => {
+    if (!activeThread) return;
+    const threadId = activeThread.id;
+    updateChatPrefs((current) => {
+      const muted = { ...current.muted };
+      if (muted[threadId]) delete muted[threadId];
+      else muted[threadId] = true;
+      return { ...current, muted };
+    });
+    showFlash(isThreadMuted ? 'Mode silencieux désactivé.' : 'Mode silencieux activé pour cette discussion.', 'success');
+  };
+
+  const togglePinMessage = (message: AfriChatMessage) => {
+    if (!activeThread) return;
+    const threadId = activeThread.id;
+    updateChatPrefs((current) => {
+      const pinned = { ...current.pinned };
+      if (pinned[threadId]?.messageId === message.id) delete pinned[threadId];
+      else pinned[threadId] = { messageId: message.id, text: getMessagePlainText(message).slice(0, 140) };
+      return { ...current, pinned };
+    });
+  };
+
+  const toggleImportantMessage = (message: AfriChatMessage) => {
+    if (!activeThread) return;
+    const thread = activeThread;
+    updateChatPrefs((current) => {
+      const important = { ...current.important };
+      if (important[message.id]) delete important[message.id];
+      else important[message.id] = { threadId: thread.id, threadTitle: thread.title, text: getMessagePlainText(message).slice(0, 200), createdAt: getMessageTime(message) || Date.now() };
+      return { ...current, important };
+    });
+  };
+
+  const hideMessagesForMe = (targets: AfriChatMessage[]) => {
+    if (!targets.length) return;
+    updateChatPrefs((current) => ({
+      ...current,
+      hidden: { ...current.hidden, ...Object.fromEntries(targets.map((message) => [message.id, true as const])) }
+    }));
+    showFlash(targets.length > 1 ? `${targets.length} messages supprimés pour toi.` : 'Message supprimé pour toi.', 'success');
+  };
+
+  const shareMessage = async (message: AfriChatMessage) => {
+    const text = getMessagePlainText(message);
+    try {
+      if (typeof navigator.share === 'function') {
+        await navigator.share({ text: message.mediaUrl && !message.mediaUrl.startsWith('data:') ? `${text}\n${message.mediaUrl}` : text });
+        return;
+      }
+      await copyToClipboard(text, 'Message copié pour le partager.');
+    } catch (shareError) {
+      if (!(shareError instanceof DOMException && shareError.name === 'AbortError')) showFlash('Partage impossible.', 'error');
+    }
+  };
+
+  const forwardTo = async (thread: AfriChatThread) => {
+    const targets = forwardMessages;
+    setForwardMessages([]);
+    if (!targets.length) return;
+    try {
+      for (const message of targets) {
+        await sendMessage(thread, getMessagePlainText(message) || 'Message transféré', {
+          type: message.type,
+          mediaUrl: message.mediaUrl,
+          fileName: message.fileName,
+          mimeType: message.mimeType,
+          productId: message.productId
+        });
+      }
+      showFlash(`Transféré à ${thread.title}.`, 'success');
+    } catch (forwardError) {
+      showFlash(getChatActionErrorMessage(forwardError, 'Transfert impossible.'), 'error');
+    }
+  };
+
+  const startEditMessage = (message: AfriChatMessage) => {
+    setEditingMessage(message);
+    setReplyTo(null);
+    setDraft(splitReplyQuote(message.text).body);
+    window.setTimeout(() => composerTextareaRef.current?.focus(), 50);
+  };
+
+  const saveEditedMessage = async () => {
+    if (!activeThread || !editingMessage) return;
+    const { quote } = splitReplyQuote(editingMessage.text);
+    const nextText = draft.trim();
+    if (!nextText) return;
+    setSending(true);
+    try {
+      await update(ref(realtimeDb, `chatMessages/${activeThread.id}/${editingMessage.id}`), {
+        text: quote ? `${REPLY_PREFIX}${quote}\n\n${nextText}` : nextText
+      });
+      setEditingMessage(null);
+      setDraft('');
+      showFlash('Message modifié.', 'success');
+    } catch (editError) {
+      showFlash(getChatActionErrorMessage(editError, 'Modification impossible.'), 'error');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const toggleMessageSelection = (message: AfriChatMessage) => {
+    setSelectedMessageIds((current) => {
+      const next = { ...current };
+      if (next[message.id]) delete next[message.id];
+      else next[message.id] = true;
+      return next;
+    });
+  };
+
+  const exitSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedMessageIds({});
+  };
+
+  const insertEmoji = (emoji: string) => {
+    setDraft((current) => `${current}${emoji}`);
+    composerTextareaRef.current?.focus();
+  };
+
+  const usePredefinedMessage = (text: string) => {
+    setDraft(text);
+    window.setTimeout(() => composerTextareaRef.current?.focus(), 30);
+  };
+
+  const scrollToMessage = (messageId: string) => {
+    document.getElementById(`msg-${messageId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
+
+  const messageActions = (message: AfriChatMessage) => {
+    const isMine = message.senderId === user?.uid;
+    const canEdit = isMine && (!message.type || message.type === 'text');
+    const pinnedHere = activePinned?.messageId === message.id;
+    const isImportant = Boolean(chatPrefs.important[message.id]);
+    return [
+      { label: 'Répondre', icon: 'comment' as AfriZiaIconName, onClick: () => { setEditingMessage(null); setReplyTo({ id: message.id, name: getSenderName(message), text: getMessagePlainText(message).slice(0, 120) }); window.setTimeout(() => composerTextareaRef.current?.focus(), 50); } },
+      ...(canEdit ? [{ label: 'Modifier', icon: 'edit' as AfriZiaIconName, onClick: () => startEditMessage(message) }] : []),
+      { label: 'Copier le texte', icon: 'file' as AfriZiaIconName, onClick: () => void copyToClipboard(getMessagePlainText(message), 'Texte copié.') },
+      { label: 'Copier le lien du message', icon: 'clip' as AfriZiaIconName, onClick: () => activeThread && void copyToClipboard(`${window.location.origin}/chat?thread=${encodeURIComponent(activeThread.id)}&message=${encodeURIComponent(message.id)}`, 'Lien du message copié.') },
+      { label: pinnedHere ? 'Désépingler' : 'Épingler', icon: 'flash' as AfriZiaIconName, onClick: () => togglePinMessage(message) },
+      { label: isImportant ? 'Retirer des importants' : 'Marquer important', icon: 'star' as AfriZiaIconName, onClick: () => toggleImportantMessage(message) },
+      { label: 'Partager', icon: 'share' as AfriZiaIconName, onClick: () => void shareMessage(message) },
+      { label: 'Transférer', icon: 'send' as AfriZiaIconName, onClick: () => setForwardMessages([message]) },
+      { label: 'Sélectionner', icon: 'check' as AfriZiaIconName, onClick: () => { setSelectionMode(true); setSelectedMessageIds({ [message.id]: true }); } },
+      { label: 'Supprimer pour moi', icon: 'close' as AfriZiaIconName, danger: true, onClick: () => hideMessagesForMe([message]) }
+    ];
   };
 
   const handleMessageKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1991,9 +2617,9 @@ export default function ChatRoom() {
 
   if (activeThread) {
     return (
-      <div className="relative flex h-full min-h-0 flex-col bg-black">
+      <div className="africhat-room relative flex h-full min-h-0 flex-col bg-black">
         <KissEffectOverlay effectKey={kissEffectKey} />
-        <div className="sticky top-0 z-30 flex h-[68px] shrink-0 items-center justify-between border-b border-gray-900 bg-black/95 px-3 backdrop-blur-md">
+        <div className="africhat-room-header sticky top-0 z-30 flex h-[68px] shrink-0 items-center justify-between border-b border-gray-900 bg-black/95 px-3 backdrop-blur-md">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
@@ -2001,31 +2627,73 @@ export default function ChatRoom() {
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-[#0A0A0A] hover:text-white"
               aria-label="Retour aux discussions"
             >
-              <AfriSellIcon name="arrow" size={20} className="rotate-180" />
+              <AfriZiaIcon name="arrow" size={20} className="rotate-180" />
             </button>
             <button
               type="button"
               onClick={() => setShowConversationPanel(true)}
               className="flex min-w-0 items-center gap-3 rounded-2xl py-1 pr-2 text-left active:bg-white/[0.04]"
             >
-              <Avatar title={activeThread.title} src={activeThread.avatarURL} size="sm" />
+              <span className="relative shrink-0">
+                <Avatar title={activeThread.title} src={activeThread.avatarURL} size="sm" />
+                {activeThread.participantOnline && (
+                  <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-black bg-[#15EA3E]" aria-label="En ligne" />
+                )}
+              </span>
               <div className="min-w-0">
-              <p className="truncate text-sm font-black text-white">{activeThread.title}</p>
+              <p className="flex items-center gap-1 truncate text-sm font-black text-white">
+                <span className="truncate">{activeThread.title}</span>
+                {isThreadMuted && <span className="shrink-0 text-[11px]" title="Mode silencieux">🔕</span>}
+              </p>
               <p className="mt-0.5 truncate text-[10px] font-bold uppercase tracking-wider text-[#15EA3E]">
-                {activeThread.status || 'AfriChat'}
+                {activeThread.status || 'ZikChat'}
               </p>
               </div>
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowConversationPanel(true)}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-900 bg-[#050505] text-gray-400"
-            aria-label="Infos discussion"
-          >
-            <AfriSellIcon name="shield" size={18} />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setChatSheet('call')}
+              className="relative flex h-10 items-center gap-1 rounded-xl border border-[#15EA3E]/30 bg-[#15EA3E]/10 px-2.5 text-[#15EA3E]"
+              aria-label="Appel audio ou vidéo"
+              title="Appel audio ou vidéo"
+            >
+              <AfriZiaIcon name="phone" size={15} />
+              <span className="h-4 w-px bg-[#15EA3E]/35" />
+              <AfriZiaIcon name="video" size={15} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setChatSheet('conversationMenu')}
+              className="flex h-10 w-9 items-center justify-center rounded-xl border border-gray-900 bg-[#050505] text-gray-300"
+              aria-label="Plus d’options"
+            >
+              <span className="flex flex-col gap-[3px]"><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /></span>
+            </button>
+          </div>
         </div>
+        {selectionMode && (
+          <div className="sticky top-[68px] z-30 flex items-center gap-2 border-b border-[#15EA3E]/25 bg-[#071007] px-3 py-2">
+            <button type="button" onClick={exitSelectionMode} className="flex h-8 w-8 items-center justify-center rounded-lg text-white/70" aria-label="Annuler la sélection">
+              <AfriZiaIcon name="close" size={15} />
+            </button>
+            <p className="flex-1 text-xs font-black text-white">{selectedMessages.length} sélectionné{selectedMessages.length > 1 ? 's' : ''}</p>
+            <button type="button" disabled={!selectedMessages.length} onClick={() => { void copyToClipboard(selectedMessages.map(getMessagePlainText).join('\n'), 'Messages copiés.'); exitSelectionMode(); }} className="rounded-lg px-2 py-1.5 text-[10px] font-black uppercase text-[#15EA3E] disabled:opacity-40">Copier</button>
+            <button type="button" disabled={!selectedMessages.length} onClick={() => { setForwardMessages(selectedMessages); exitSelectionMode(); }} className="rounded-lg px-2 py-1.5 text-[10px] font-black uppercase text-[#15EA3E] disabled:opacity-40">Transférer</button>
+            <button type="button" disabled={!selectedMessages.length} onClick={() => { hideMessagesForMe(selectedMessages); exitSelectionMode(); }} className="rounded-lg px-2 py-1.5 text-[10px] font-black uppercase text-red-300 disabled:opacity-40">Supprimer</button>
+          </div>
+        )}
+        {messageSearchOpen && (
+          <div className="flex items-center gap-2 border-b border-gray-900 bg-black px-3 py-2">
+            <AfriZiaIcon name="search" size={15} className="text-white/40" />
+            <input autoFocus value={messageSearch} onChange={(event) => setMessageSearch(event.target.value)} placeholder="Rechercher dans la discussion..." className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-white/30" />
+            <span className="text-[10px] font-black text-white/40">{messageSearch ? visibleMessages.length : ''}</span>
+            <button type="button" onClick={() => { setMessageSearchOpen(false); setMessageSearch(''); }} className="text-white/50" aria-label="Fermer la recherche">
+              <AfriZiaIcon name="close" size={14} />
+            </button>
+          </div>
+        )}
 
         <div className="africhat-message-wall min-h-0 flex-1 overflow-y-auto px-4 py-4">
           {isActiveVillage && (
@@ -2037,10 +2705,10 @@ export default function ChatRoom() {
                 <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.86),rgba(0,0,0,0.5)),radial-gradient(circle_at_12%_20%,rgba(21,234,62,0.28),transparent_36%)]" />
                 <div className="relative z-10 flex items-start gap-3">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.25rem_0.75rem_1.25rem_0.75rem] bg-[#15EA3E] text-black">
-                    <AfriSellIcon name="hub" size={21} />
+                    <AfriZiaIcon name="hub" size={21} />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">{activeThread.status || 'Village AfriSell'}</p>
+                    <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">{activeThread.status || 'Village AfriZia'}</p>
                     <h2 className="mt-1 line-clamp-2 text-lg font-black leading-tight text-white">{activeThread.title}</h2>
                     <p className="mt-1 line-clamp-2 text-xs font-semibold leading-relaxed text-white/55">
                       {activeThread.productName || 'Espace collectif pour acheter, inviter, organiser et suivre les décisions du Village.'}
@@ -2129,60 +2797,48 @@ export default function ChatRoom() {
               </div>
             </section>
           )}
-          <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+          {activePinned && (
             <button
               type="button"
-              onClick={() => navigate('/market/orders')}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/65"
+              onClick={() => scrollToMessage(activePinned.messageId)}
+              className="sticky top-0 z-10 mb-3 flex w-full items-center gap-2 rounded-2xl border border-[#15EA3E]/25 bg-[#071007]/95 px-3 py-2 text-left backdrop-blur"
             >
-              Commandes
+              <span className="text-sm" aria-hidden>📌</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">Message épinglé</span>
+                <span className="block truncate text-[11px] font-semibold text-white/75">{activePinned.text || 'Pièce jointe'}</span>
+              </span>
             </button>
-            <button
-              type="button"
-              onClick={() => navigate('/wallet?action=transfer')}
-              className="shrink-0 rounded-full border border-[#15EA3E]/25 bg-[#15EA3E]/10 px-3 py-2 text-[10px] font-black uppercase tracking-wider text-[#15EA3E]"
-            >
-              Payer
-            </button>
-            <button
-              type="button"
-              onClick={() => navigate('/safari/expedier')}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/65"
-            >
-              Livraison
-            </button>
-            <button
-              type="button"
-              onClick={() => void sendQuickMessage('village_share', `Je partage ce Prix Village. Rejoins le Village ici: ${activeVillageInviteLink || `${window.location.origin}/chat`}`)}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/65"
-            >
-              Prix Village
-            </button>
-            <button
-              type="button"
-              onClick={() => void sendQuickMessage('delivery', 'Point Safari: confirme-moi le lieu, l heure et la personne qui recoit la livraison.')}
-              className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/65"
-            >
-              Suivi Safari
-            </button>
-          </div>
+          )}
           {actionStatus && (
             <div className={actionStatusClassName}>
               {actionStatus}
             </div>
           )}
-          {messages.length ? (
-            <div className="flex flex-col gap-3">
-              {messages.map((message) => (
-                <MessageBubble
-                  key={message.id}
-                  message={message}
-                  isMine={message.senderId === user?.uid}
-                  onOpenKiss={playKissEffect}
-                />
-              ))}
+          {visibleMessages.length ? (
+            <div className={cn('flex flex-col gap-3', `africhat-text-${chatTextSize}`)}>
+              {visibleMessages.map((message) => {
+                const mine = message.senderId === user?.uid;
+                return (
+                  <MessageBubble
+                    key={message.id}
+                    message={message}
+                    isMine={mine}
+                    onOpenKiss={playKissEffect}
+                    onOpenActions={() => (selectionMode ? toggleMessageSelection(message) : setMessageActionTarget(message))}
+                    selectionMode={selectionMode}
+                    selected={Boolean(selectedMessageIds[message.id])}
+                    pinned={activePinned?.messageId === message.id}
+                    important={Boolean(chatPrefs.important[message.id])}
+                    avatarURL={mine ? myAvatarURL : activeThread.participantAvatarURL || activeThread.avatarURL}
+                    senderName={getSenderName(message)}
+                  />
+                );
+              })}
               <div ref={messagesEndRef} />
             </div>
+          ) : messageSearch ? (
+            <EmptyState icon="search" title="Aucun résultat" body="Aucun message ne correspond à ta recherche." />
           ) : (
             <EmptyState
               icon="chat"
@@ -2194,7 +2850,7 @@ export default function ChatRoom() {
 
         <form
           onSubmit={submitMessage}
-          className="sticky bottom-0 z-20 flex shrink-0 flex-col gap-3 border-t border-gray-900 bg-black px-4 pb-3 pt-3"
+          className="africhat-composer sticky bottom-0 z-20 flex shrink-0 flex-col gap-3 border-t border-gray-900 bg-black px-4 pb-3 pt-3"
         >
           <input
             ref={chatCameraInputRef}
@@ -2217,27 +2873,60 @@ export default function ChatRoom() {
             onChange={handleChatAttachmentSelect}
             className="hidden"
           />
-          <div className="flex items-center justify-between px-1">
-            <button
-              type="button"
-              onClick={translateDraft}
-              className={cn('flex items-center gap-1.5', translationEnabled ? 'text-[#15EA3E]' : 'text-gray-500')}
-            >
-              <AfriSellIcon name="language" size={13} />
-              <span className="text-[10px] font-bold uppercase tracking-wider">{translationEnabled ? 'Traduction active' : 'Traduction'}</span>
-            </button>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-700">
-              {attaching ? 'Envoi en cours...' : 'AfriChat'}
-            </span>
-          </div>
+          {(replyTo || editingMessage) && (
+            <div className="flex items-center gap-2 rounded-2xl border-l-4 border-[#15EA3E] bg-white/[0.05] px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">{editingMessage ? 'Modifier le message' : `Répondre à ${replyTo?.name}`}</p>
+                <p className="truncate text-[11px] font-semibold text-white/60">{editingMessage ? splitReplyQuote(editingMessage.text).body : replyTo?.text}</p>
+              </div>
+              <button type="button" onClick={() => { setReplyTo(null); if (editingMessage) { setEditingMessage(null); setDraft(''); } }} className="flex h-7 w-7 items-center justify-center rounded-lg text-white/50" aria-label="Annuler">
+                <AfriZiaIcon name="close" size={13} />
+              </button>
+            </div>
+          )}
+          {!recordingVoice && !voicePreviewUrl && (
+            <div className="scrollbar-hide -mx-1 flex gap-1.5 overflow-x-auto px-1">
+              <button
+                type="button"
+                onClick={translateDraft}
+                className={cn('flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-[10px] font-black', translationEnabled ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/60')}
+              >
+                <AfriZiaIcon name="language" size={12} /> Traduire
+              </button>
+              {isBusinessThread ? (
+                [
+                  { label: 'Noter le fournisseur', onClick: () => activeParticipantId ? navigate(`/u/${activeParticipantId}`) : showComingSoon('Noter le fournisseur') },
+                  { label: 'Historique des commandes', onClick: () => navigate('/market/orders') },
+                  { label: 'Options de paiement', onClick: () => navigate(activeThread.productId ? `/wallet?action=transfer&product=${encodeURIComponent(activeThread.productId)}` : '/wallet?action=transfer') },
+                  { label: 'Demande de commande', onClick: () => void sendQuickMessage('order', 'Bonjour, je souhaite passer commande. Pouvez-vous me confirmer la disponibilité, le prix et le délai de livraison ?') },
+                  { label: 'Solution logistique', onClick: () => navigate('/safari/expedier') },
+                  ...(isActiveVillage ? [{ label: 'Prix Village', onClick: () => void sendQuickMessage('village_share', `Je partage ce Prix Village. Rejoins le Village ici: ${activeVillageInviteLink || `${window.location.origin}/chat`}`) }] : []),
+                  { label: 'Signalement ou plainte', onClick: () => navigate('/profile?panel=support') }
+                ].map((action) => (
+                  <button key={action.label} type="button" onClick={action.onClick} disabled={sending} className="shrink-0 rounded-full border border-[#15EA3E]/25 bg-[#15EA3E]/10 px-3 py-1.5 text-[10px] font-black text-[#15EA3E] disabled:opacity-50">
+                    {action.label}
+                  </button>
+                ))
+              ) : (
+                SOCIAL_PREDEFINED_MESSAGES.map((text) => (
+                  <button key={text} type="button" onClick={() => usePredefinedMessage(text)} className="shrink-0 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5 text-[10px] font-bold text-white/70">
+                    {text}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
           {showAttachmentMenu && (
-            <div className="grid grid-cols-5 gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-2">
+            <div className="grid grid-cols-4 gap-2 rounded-2xl border border-white/10 bg-white/[0.035] p-2">
               {[
-                { label: 'Caméra', icon: 'camera' as AfriSellIconName, onClick: () => chatCameraInputRef.current?.click() },
-                { label: 'Galerie', icon: 'gallery' as AfriSellIconName, onClick: () => chatGalleryInputRef.current?.click() },
-                { label: 'Fichier', icon: 'file' as AfriSellIconName, onClick: () => chatFileInputRef.current?.click() },
-                { label: 'Contact', icon: 'contact' as AfriSellIconName, onClick: () => setShowAddContactPanel(true) },
-                { label: 'Position', icon: 'location' as AfriSellIconName, onClick: () => void shareCurrentLocation() }
+                { label: 'Galerie', icon: 'gallery' as AfriZiaIconName, tone: 'bg-[#7C3AED]', onClick: () => chatGalleryInputRef.current?.click() },
+                { label: 'Caméra', icon: 'camera' as AfriZiaIconName, tone: 'bg-[#E11D48]', onClick: () => chatCameraInputRef.current?.click() },
+                { label: 'Paiement', icon: 'pay' as AfriZiaIconName, tone: 'bg-[#0E9F4F]', onClick: () => navigate(activeThread.productId ? `/wallet?action=transfer&product=${encodeURIComponent(activeThread.productId)}` : '/wallet?action=transfer') },
+                { label: 'Localisation', icon: 'location' as AfriZiaIconName, tone: 'bg-[#16A34A]', onClick: () => void shareCurrentLocation() },
+                { label: 'Document', icon: 'file' as AfriZiaIconName, tone: 'bg-[#2563EB]', onClick: () => chatFileInputRef.current?.click() },
+                { label: 'Sondage', icon: 'signal' as AfriZiaIconName, tone: 'bg-[#D97706]', onClick: () => showComingSoon('Sondage') },
+                { label: 'Événement', icon: 'clock' as AfriZiaIconName, tone: 'bg-[#DB2777]', onClick: () => showComingSoon('Événement') },
+                { label: 'Contact', icon: 'contact' as AfriZiaIconName, tone: 'bg-[#0891B2]', onClick: () => setShowAddContactPanel(true) }
               ].map((action) => (
                 <button
                   key={action.label}
@@ -2247,10 +2936,21 @@ export default function ChatRoom() {
                     setShowAttachmentMenu(false);
                   }}
                   disabled={attaching}
-                  className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-white/65 transition-colors hover:text-[#15EA3E] disabled:opacity-45"
+                  className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 text-white/75 disabled:opacity-45"
                 >
-                  <AfriSellIcon name={action.icon} size={18} />
-                  <span className="max-w-full truncate text-[8px] font-black uppercase tracking-[0.06em]">{action.label}</span>
+                  <span className={cn('flex h-11 w-11 items-center justify-center rounded-full text-white', action.tone)}>
+                    <AfriZiaIcon name={action.icon} size={18} />
+                  </span>
+                  <span className="max-w-full truncate text-[10px] font-bold">{action.label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {showEmojiPicker && (
+            <div className="grid grid-cols-10 gap-1 rounded-2xl border border-white/10 bg-white/[0.035] p-2">
+              {CHAT_EMOJIS.map((emoji) => (
+                <button key={emoji} type="button" onClick={() => insertEmoji(emoji)} className="flex h-8 items-center justify-center rounded-lg text-lg hover:bg-white/10" aria-label={`Ajouter ${emoji}`}>
+                  {emoji}
                 </button>
               ))}
             </div>
@@ -2301,16 +3001,16 @@ export default function ChatRoom() {
             )}>
               <div className="flex items-center gap-3">
                 <span className={cn(
-                  'h-2 w-2 rounded-full',
+                  'h-2.5 w-2.5 rounded-full',
                   recordingVoice && !voicePaused
-                    ? 'bg-red-400 shadow-[0_0_14px_rgba(248,113,113,0.85)]'
+                    ? 'animate-pulse bg-[#EF4444] shadow-[0_0_14px_rgba(239,68,68,0.85)]'
                     : 'bg-[#15EA3E] shadow-[0_0_14px_rgba(21,234,62,0.65)]'
                 )} />
                 <div className="flex h-6 flex-1 items-center gap-1">
                 {Array.from({ length: 22 }).map((_, index) => (
                   <span
                     key={index}
-                    className={cn('w-0.5 rounded-full', recordingVoice ? 'bg-red-200/80' : 'bg-[#15EA3E]/70')}
+                    className={cn('w-0.5 rounded-full', recordingVoice ? 'bg-[#EF4444]' : 'bg-[#15EA3E]/70')}
                     style={{
                       height: `${8 + ((index * 7) % 18)}px`,
                       animation: recordingVoice && !voicePaused
@@ -2320,8 +3020,8 @@ export default function ChatRoom() {
                   />
                 ))}
                 </div>
-                <span className="text-[10px] font-black uppercase tracking-[0.12em]">
-                  {recordingVoice ? formatVoiceDuration(voiceElapsedSeconds) : 'Aperçu'}
+                <span className={cn('min-w-[3.25rem] rounded-full px-2 py-0.5 text-center font-mono text-[12px] font-black tabular-nums', recordingVoice ? 'bg-[#EF4444] text-white' : 'text-[#15EA3E]')}>
+                  {recordingVoice ? formatVoiceDuration(voiceElapsedSeconds) : formatVoiceDuration(voiceElapsedSeconds) || 'Aperçu'}
                 </span>
               </div>
               {voicePreviewUrl && (
@@ -2386,21 +3086,18 @@ export default function ChatRoom() {
               </div>
             </div>
           )}
-          <div className="flex items-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowAttachmentMenu((current) => !current)}
-              disabled={attaching || sending}
-              className={cn(
-                'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45',
-                showAttachmentMenu ? 'border-[#15EA3E]/50 bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.055] text-white/70 hover:border-[#15EA3E]/35 hover:text-[#15EA3E]'
-              )}
-              aria-label="Actions AfriChat"
-            >
-              <AfriSellIcon name="plus" size={18} />
-            </button>
-            <div className="flex min-h-[44px] flex-1 items-center overflow-hidden rounded-xl border border-gray-800 bg-[#0A0A0A] px-4 transition-colors focus-within:border-[#15EA3E]/50">
+          <div className="flex items-end gap-1.5">
+            <div className="flex min-h-[46px] flex-1 items-end gap-1 rounded-[1.4rem] border border-white/12 bg-white/[0.06] px-1.5 transition-colors focus-within:border-[#15EA3E]/50">
+              <button
+                type="button"
+                onClick={() => { setShowEmojiPicker((current) => !current); setShowAttachmentMenu(false); }}
+                className={cn('flex h-[44px] w-9 shrink-0 items-center justify-center text-lg', showEmojiPicker ? 'text-[#15EA3E]' : 'text-white/60')}
+                aria-label="Emojis"
+              >
+                {showEmojiPicker ? <AfriZiaIcon name="keyboard" size={18} /> : <span aria-hidden>🙂</span>}
+              </button>
               <textarea
+                ref={composerTextareaRef}
                 value={draft}
                 onChange={(event) => {
                   setDraft(event.target.value);
@@ -2409,50 +3106,184 @@ export default function ChatRoom() {
                     setTranslationEnabled(false);
                   }
                 }}
+                onFocus={() => setShowEmojiPicker(false)}
                 onKeyDown={handleMessageKeyDown}
-                placeholder="Message..."
-                className="max-h-[96px] w-full resize-none border-none bg-transparent py-3 text-xs text-[#e0e0e0] outline-none placeholder:text-gray-600"
+                placeholder={editingMessage ? 'Modifier le message...' : 'Message'}
+                className="max-h-[168px] min-w-0 flex-1 resize-none border-none bg-transparent py-3 text-[14px] leading-snug text-white outline-none placeholder:text-white/35"
                 rows={1}
               />
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleVoiceButtonClick()}
-              disabled={attaching || sending || Boolean(voicePreviewUrl)}
-              className={cn(
-                'flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45',
-                recordingVoice
-                  ? 'border-red-400/50 bg-red-500 text-white shadow-[0_0_20px_rgba(239,68,68,0.3)]'
-                  : 'border-white/10 bg-white/[0.055] text-[#15EA3E] hover:border-[#15EA3E]/35'
+              <button
+                type="button"
+                onClick={() => { setShowAttachmentMenu((current) => !current); setShowEmojiPicker(false); }}
+                disabled={attaching || sending}
+                className={cn('flex h-[44px] w-8 shrink-0 items-center justify-center transition-transform disabled:opacity-45', showAttachmentMenu ? 'rotate-45 text-[#15EA3E]' : 'text-white/60')}
+                aria-label="Joindre : galerie, caméra, paiement, document..."
+              >
+                <AfriZiaIcon name="plus" size={19} />
+              </button>
+              {!draft.trim() && (
+                <button
+                  type="button"
+                  onClick={() => chatGalleryInputRef.current?.click()}
+                  disabled={attaching || sending}
+                  className="flex h-[44px] w-8 shrink-0 items-center justify-center text-white/60 disabled:opacity-45"
+                  aria-label="Envoyer une photo"
+                >
+                  <AfriZiaIcon name="camera" size={18} />
+                </button>
               )}
-              aria-label={recordingVoice ? 'Terminer le vocal' : 'Enregistrer un message vocal'}
-            >
-              <AfriSellIcon name={recordingVoice ? 'check' : 'mic'} size={18} />
-            </button>
-            <button
-              type="submit"
-              disabled={!draft.trim() || sending || attaching}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black transition-transform active:scale-95 disabled:cursor-not-allowed disabled:bg-gray-800 disabled:text-gray-500"
-              aria-label="Envoyer"
-            >
-              <AfriSellIcon name="send" size={18} className="translate-x-[1px]" />
-            </button>
+            </div>
+            {draft.trim() ? (
+              <button
+                type="submit"
+                disabled={sending || attaching}
+                className="flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full bg-[#15EA3E] text-black transition-transform active:scale-95 disabled:bg-gray-800 disabled:text-gray-500"
+                aria-label={editingMessage ? 'Enregistrer la modification' : 'Envoyer'}
+              >
+                <AfriZiaIcon name={editingMessage ? 'check' : 'send'} size={18} className="translate-x-[1px]" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleVoiceButtonClick()}
+                disabled={attaching || sending || Boolean(voicePreviewUrl)}
+                className={cn(
+                  'flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full transition-transform active:scale-95 disabled:cursor-not-allowed disabled:opacity-45',
+                  recordingVoice
+                    ? cn('bg-[#EF4444] text-white shadow-[0_0_20px_rgba(239,68,68,0.45)]', !voicePaused && 'animate-pulse')
+                    : 'bg-[#15EA3E] text-black'
+                )}
+                aria-label={recordingVoice ? 'Terminer le vocal' : 'Enregistrer un message vocal'}
+              >
+                <AfriZiaIcon name={recordingVoice ? 'check' : 'mic'} size={19} />
+              </button>
+            )}
           </div>
         </form>
 
+        {chatSheet === 'important' && (
+          <ChatActionSheet title="Messages importants" subtitle={activeThread.title} onClose={() => setChatSheet(null)}>
+            {activeImportantMessages.length ? (
+              <div className="space-y-1.5">
+                {activeImportantMessages.map(([messageId, item]) => (
+                  <button key={messageId} type="button" onClick={() => { setChatSheet(null); scrollToMessage(messageId); }} className="flex w-full items-start gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-left">
+                    <AfriZiaIcon name="star" size={13} className="mt-0.5 shrink-0 fill-current text-[#FFD84D]" />
+                    <span className="line-clamp-2 text-[12px] font-semibold text-white/80">{item.text || 'Pièce jointe'}</span>
+                  </button>
+                ))}
+              </div>
+            ) : <p className="text-[11px] font-semibold text-white/45">Aucun message important dans cette discussion.</p>}
+          </ChatActionSheet>
+        )}
+        {messageActionTarget && (
+          <ChatActionSheet
+            title={getMessagePlainText(messageActionTarget).slice(0, 60) || 'Message'}
+            subtitle={getSenderName(messageActionTarget)}
+            items={messageActions(messageActionTarget)}
+            onClose={() => setMessageActionTarget(null)}
+          />
+        )}
+        {forwardMessages.length > 0 && (
+          <ChatActionSheet
+            title={forwardMessages.length > 1 ? `Transférer ${forwardMessages.length} messages` : 'Transférer le message'}
+            subtitle="Choisis une discussion"
+            onClose={() => setForwardMessages([])}
+            items={threads.filter((thread) => thread.id !== activeThread.id).slice(0, 40).map((thread) => ({
+              label: thread.title,
+              icon: (thread.type === 'village' ? 'hub' : ['group', 'kyaghanda'].includes(thread.type || '') ? 'contact' : 'chat') as AfriZiaIconName,
+              onClick: () => void forwardTo(thread)
+            }))}
+          >
+            {threads.length <= 1 && <p className="text-[11px] font-semibold text-white/50">Aucune autre discussion pour le moment.</p>}
+          </ChatActionSheet>
+        )}
+        {chatSheet === 'call' && (
+          <ChatActionSheet
+            title={activeThread.title}
+            subtitle="Appeler"
+            columns={4}
+            onClose={() => setChatSheet(null)}
+            items={[
+              { label: 'Appel audio', icon: 'phone', onClick: () => showComingSoon('Appel audio ZikChat') },
+              { label: 'Appel vidéo', icon: 'video', onClick: () => showComingSoon('Appel vidéo ZikChat') },
+              { label: 'Planifier', icon: 'clock', onClick: () => showComingSoon('Planifier un appel') },
+              { label: 'Message', icon: 'chat', onClick: () => composerTextareaRef.current?.focus() }
+            ]}
+          />
+        )}
+        {chatSheet === 'conversationMenu' && (
+          <ChatActionSheet
+            title={activeThread.title}
+            subtitle="Discussion"
+            onClose={() => setChatSheet(null)}
+            items={[
+              { label: 'Rechercher', icon: 'search', onClick: () => setMessageSearchOpen(true) },
+              { label: 'Signaler', icon: 'shield', onClick: () => navigate('/profile?panel=support') },
+              { label: 'Bloquer', icon: 'lock', onClick: () => showComingSoon('Bloquer un contact') },
+              { label: isThreadMuted ? 'Désactiver le mode silencieux' : 'Mode silencieux', icon: 'notifications', onClick: toggleThreadMute },
+              { label: 'Thème de discussion', icon: 'gallery', onClick: () => showComingSoon('Thème de discussion') },
+              { label: 'Nouveau + (contact, Kyaghanda, village)', icon: 'plus', onClick: () => { setActiveThreadId(''); setChatSheet('plus'); } },
+              { label: 'Médias, liens et documents', icon: 'file', onClick: () => setChatSheet('media') },
+              { label: 'Sélectionner des messages', icon: 'check', onClick: () => setSelectionMode(true) },
+              { label: 'Effacer la discussion', icon: 'close', danger: true, onClick: clearConversationForMe },
+              { label: 'Exporter la discussion', icon: 'deposit', onClick: exportConversation },
+              { label: 'Ajouter un raccourci', icon: 'home', onClick: () => showComingSoon('Raccourci sur l’écran d’accueil') }
+            ]}
+          />
+        )}
+        {chatSheet === 'media' && (() => {
+          const mediaMessages = visibleMessages.filter((message) => (message.type === 'image' || message.type === 'video') && message.mediaUrl);
+          const fileMessages = visibleMessages.filter((message) => message.type === 'file' || message.type === 'audio');
+          const linkMessages = visibleMessages.filter((message) => /https?:\/\//.test(message.text || '') && message.type !== 'location');
+          return (
+            <ChatActionSheet title="Médias, liens et documents" subtitle={activeThread.title} onClose={() => setChatSheet(null)}>
+              <p className="mb-2 text-[10px] font-black uppercase tracking-wider text-white/45">Médias ({mediaMessages.length})</p>
+              {mediaMessages.length ? (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {mediaMessages.map((message) => (
+                    <a key={message.id} href={message.mediaUrl} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-xl bg-white/5">
+                      {message.type === 'video'
+                        ? <video src={message.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
+                        : <img src={message.mediaUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                      {message.type === 'video' && <span className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"><AfriZiaIcon name="play" size={10} /></span>}
+                    </a>
+                  ))}
+                </div>
+              ) : <p className="text-[11px] font-semibold text-white/40">Aucun média.</p>}
+              <p className="mb-2 mt-4 text-[10px] font-black uppercase tracking-wider text-white/45">Liens ({linkMessages.length})</p>
+              <div className="space-y-1.5">
+                {linkMessages.length ? linkMessages.map((message) => {
+                  const link = (message.text.match(/https?:\/\/[^\s]+/) || [''])[0];
+                  return (
+                    <a key={message.id} href={link} target="_blank" rel="noreferrer" className="block truncate rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] font-bold text-[#15EA3E]">{link}</a>
+                  );
+                }) : <p className="text-[11px] font-semibold text-white/40">Aucun lien.</p>}
+              </div>
+              <p className="mb-2 mt-4 text-[10px] font-black uppercase tracking-wider text-white/45">Documents & vocaux ({fileMessages.length})</p>
+              <div className="space-y-1.5">
+                {fileMessages.length ? fileMessages.map((message) => (
+                  <a key={message.id} href={message.mediaUrl || undefined} target="_blank" rel="noreferrer" className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-[11px] font-bold text-white/80">
+                    <AfriZiaIcon name={message.type === 'audio' ? 'mic' : 'file'} size={14} className="text-[#15EA3E]" />
+                    <span className="truncate">{message.fileName || (message.type === 'audio' ? 'Message vocal' : 'Document')}</span>
+                  </a>
+                )) : <p className="text-[11px] font-semibold text-white/40">Aucun document.</p>}
+              </div>
+            </ChatActionSheet>
+          );
+        })()}
         {showConversationPanel && (
-          <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-sm">
-            <section className="w-full rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
+          <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-sm" onClick={() => setShowConversationPanel(false)}>
+            <section onClick={(event) => event.stopPropagation()} className="max-h-[88%] w-full overflow-y-auto rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
               <div className="mb-4 flex items-center justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                   <Avatar title={activeThread.title} src={activeThread.avatarURL} />
                   <div className="min-w-0">
                     <p className="truncate text-base font-black text-white">{activeThread.title}</p>
-                    <p className="mt-1 truncate text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">{activeThread.status || 'AfriChat'}</p>
+                    <p className="mt-1 truncate text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">{activeThread.status || 'ZikChat'}</p>
                   </div>
                 </div>
                 <button type="button" onClick={() => setShowConversationPanel(false)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/55">
-                  <AfriSellIcon name="close" size={14} />
+                  <AfriZiaIcon name="close" size={14} />
                 </button>
               </div>
 
@@ -2468,7 +3299,7 @@ export default function ChatRoom() {
                       }}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                     >
-                      <AfriSellIcon name="share" size={17} className="text-[#15EA3E]" />
+                      <AfriZiaIcon name="share" size={17} className="text-[#15EA3E]" />
                       <span className="text-xs font-black text-white">Copier le lien du Village</span>
                     </button>
                     <button
@@ -2479,7 +3310,7 @@ export default function ChatRoom() {
                       }}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                     >
-                      <AfriSellIcon name="contact" size={17} className="text-[#15EA3E]" />
+                      <AfriZiaIcon name="contact" size={17} className="text-[#15EA3E]" />
                       <span className="text-xs font-black text-white">Ajouter un membre</span>
                     </button>
                     <button
@@ -2490,7 +3321,7 @@ export default function ChatRoom() {
                       }}
                       className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                     >
-                      <AfriSellIcon name="market" size={17} className="text-[#15EA3E]" />
+                      <AfriZiaIcon name="market" size={17} className="text-[#15EA3E]" />
                       <span className="text-xs font-black text-white">Voir le produit du Village</span>
                     </button>
                   </>
@@ -2504,16 +3335,41 @@ export default function ChatRoom() {
                     }}
                     className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                   >
-                    <AfriSellIcon name="profile" size={17} className="text-[#15EA3E]" />
+                    <AfriZiaIcon name="profile" size={17} className="text-[#15EA3E]" />
                     <span className="text-xs font-black text-white">Voir le profil public</span>
                   </button>
                 )}
+                {[
+                  { label: 'Médias, liens et documents', icon: 'file' as AfriZiaIconName, onClick: () => setChatSheet('media') },
+                  { label: `Messages importants (${activeImportantMessages.length})`, icon: 'star' as AfriZiaIconName, onClick: () => setChatSheet('important') },
+                  { label: isThreadMuted ? 'Réactiver les notifications' : 'Mode silencieux', icon: 'notifications' as AfriZiaIconName, onClick: toggleThreadMute },
+                  { label: 'Rechercher dans la discussion', icon: 'search' as AfriZiaIconName, onClick: () => setMessageSearchOpen(true) },
+                  { label: 'Exporter la discussion', icon: 'deposit' as AfriZiaIconName, onClick: exportConversation },
+                  { label: 'Messages éphémères', icon: 'clock' as AfriZiaIconName, onClick: () => showComingSoon('Messages éphémères') },
+                  { label: 'Verrouiller la discussion', icon: 'lock' as AfriZiaIconName, onClick: () => showComingSoon('Verrouillage des discussions') },
+                  { label: 'Effacer la discussion', icon: 'close' as AfriZiaIconName, onClick: clearConversationForMe },
+                  { label: `Bloquer ${activeThread.title}`, icon: 'lock' as AfriZiaIconName, onClick: () => showComingSoon('Bloquer un contact') },
+                  { label: `Signaler ${activeThread.title}`, icon: 'shield' as AfriZiaIconName, onClick: () => navigate('/profile?panel=support') }
+                ].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    onClick={() => {
+                      setShowConversationPanel(false);
+                      item.onClick();
+                    }}
+                    className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
+                  >
+                    <AfriZiaIcon name={item.icon} size={17} className="text-[#15EA3E]" />
+                    <span className="truncate text-xs font-black text-white">{item.label}</span>
+                  </button>
+                ))}
                 <button
                   type="button"
                   onClick={() => showActionStatus(isActiveVillage ? 'Gestion du Village disponible dans le panneau et les actions rapides.' : 'Gestion avancée de la conversation en préparation.', 'success', true)}
                   className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                 >
-                  <AfriSellIcon name="shield" size={17} className="text-[#15EA3E]" />
+                  <AfriZiaIcon name="shield" size={17} className="text-[#15EA3E]" />
                   <span className="text-xs font-black text-white">Gérer la conversation</span>
                 </button>
                 <button
@@ -2524,8 +3380,8 @@ export default function ChatRoom() {
                   }}
                   className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left"
                 >
-                  <AfriSellIcon name="account" size={17} className="text-[#15EA3E]" />
-                  <span className="text-xs font-black text-white">Paramètres AfriChat</span>
+                  <AfriZiaIcon name="account" size={17} className="text-[#15EA3E]" />
+                  <span className="text-xs font-black text-white">Paramètres ZikChat</span>
                 </button>
               </div>
             </section>
@@ -2535,6 +3391,8 @@ export default function ChatRoom() {
           <ChatSettingsSheet
             onClose={() => setShowChatSettings(false)}
             onOpenScanner={() => void startQrScanner()}
+            onNavigate={(path) => navigate(path)}
+            onInvite={() => void inviteToZikChat()}
           />
         )}
         {showAddContactPanel && (
@@ -2543,39 +3401,39 @@ export default function ChatRoom() {
               <div className="mb-4 flex items-center justify-between">
                 <div>
                   <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Nouveau contact</p>
-                  <h2 className="mt-1 text-lg font-black text-white">Ajouter à AfriChat</h2>
+                  <h2 className="mt-1 text-lg font-black text-white">Ajouter à ZikChat</h2>
                 </div>
                 <button type="button" onClick={() => setShowAddContactPanel(false)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/55">
-                  <AfriSellIcon name="close" size={14} />
+                  <AfriZiaIcon name="close" size={14} />
                 </button>
               </div>
               <label className="flex h-12 items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-3">
-                <AfriSellIcon name="mail" size={16} className="text-white/35" />
+                <AfriZiaIcon name="mail" size={16} className="text-white/35" />
                 <input
                   value={manualContactValue}
                   onChange={(event) => setManualContactValue(event.target.value)}
-                  placeholder="Email, numéro ou code QR AfriSell"
+                  placeholder="Email, numéro ou code QR AfriZia"
                   className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-white/28"
                 />
               </label>
               {manualLookupLoading && (
                 <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/45">
-                  Recherche dans AfriSell...
+                  Recherche dans AfriZia...
                 </p>
               )}
               {manualLookupResult && (
                 <div className="mt-3 rounded-[1.35rem] border border-[#15EA3E]/20 bg-[#071007] p-3">
                   <div className="flex items-center gap-3">
                     <Avatar
-                      title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}
+                      title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}
                       src={manualLookupResult.profile.logoURL || manualLookupResult.profile.photoURL}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-black text-white">
-                        {manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}
+                        {manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}
                       </p>
                       <p className="mt-1 truncate text-[10px] font-semibold text-white/45">
-                        {manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriSell'}
+                        {manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriZia'}
                       </p>
                     </div>
                   </div>
@@ -2607,45 +3465,83 @@ export default function ChatRoom() {
   }
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col bg-black">
-      <div className="sticky top-0 z-30 shrink-0 border-b border-gray-900 bg-black/95 px-4 pb-3 pt-3 backdrop-blur-md">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">AfriChat</p>
-            <h1 className="mt-1 text-xl font-black tracking-tight text-white">Messages</h1>
+    <div className="africhat-home relative flex h-full min-h-0 flex-col bg-black">
+      <div className="africhat-home-header sticky top-0 z-30 shrink-0 border-b border-gray-900 bg-black/95 px-4 pb-3 pt-3 backdrop-blur-md">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setChatSheet('menu')}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/75 hover:text-[#15EA3E]"
+              aria-label="Menu ZikChat"
+            >
+              <AfriZiaIcon name="menu" size={19} />
+            </button>
+            <div className="min-w-0">
+              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ZikChat</p>
+              <h1 className="mt-0.5 truncate text-xl font-black tracking-tight text-white">Messages</h1>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1">
             <button
               className="flex h-10 w-10 items-center justify-center rounded-full bg-[#15EA3E] text-black shadow-[0_12px_28px_rgba(21,234,62,0.24)]"
               type="button"
-              onClick={handlePrimaryChatAction}
-              aria-label="Créer dans AfriChat"
+              onClick={() => (activeSpace === 'chat' ? setChatSheet('plus') : handlePrimaryChatAction())}
+              aria-label="Nouveau : contact, Kyaghanda, village"
             >
-              <AfriSellIcon name="plus" size={17} />
+              <AfriZiaIcon name="plus" size={17} />
             </button>
             <button
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:text-[#15EA3E]"
+              className={cn('flex h-10 w-10 items-center justify-center rounded-full transition-colors', homeSearchOpen ? 'text-[#15EA3E]' : 'text-white/70 hover:text-[#15EA3E]')}
               type="button"
-              onClick={() => showActionStatus('Recherche AfriChat accessible depuis les filtres et les discussions.', 'success', true)}
+              onClick={() => {
+                setHomeSearchOpen((current) => !current);
+                if (homeSearchOpen) setQuery('');
+              }}
               aria-label="Rechercher"
             >
-              <AfriSellIcon name="search" size={17} />
+              <AfriZiaIcon name="search" size={17} />
             </button>
             <button
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white/70 transition-colors hover:text-[#15EA3E]"
+              className="flex h-10 w-8 items-center justify-center rounded-full text-white/70 transition-colors hover:text-[#15EA3E]"
               type="button"
-              onClick={() => setShowChatSettings(true)}
-              aria-label="Paramètres AfriChat"
+              onClick={() => setChatSheet('more')}
+              aria-label="Plus d’options"
             >
-              <AfriSellIcon name="settings" size={18} />
+              <span className="flex flex-col gap-[3px]"><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /></span>
             </button>
           </div>
         </div>
-
+        {homeSearchOpen && (
+          <label className="mt-3 flex h-10 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3">
+            <AfriZiaIcon name="search" size={14} className="text-white/40" />
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher une discussion, un contact, un village..." className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-white/30" />
+            {query && <button type="button" onClick={() => setQuery('')} className="text-white/45" aria-label="Effacer"><AfriZiaIcon name="close" size={12} /></button>}
+          </label>
+        )}
+        <nav className="mt-3 grid grid-cols-5 gap-1" aria-label="Espaces ZikChat">
+          {[...chatSpaces.map((space) => ({ ...space, menu: false })), { id: 'menu' as const, label: 'Menus', icon: 'menu' as AfriZiaIconName, menu: true }].map((space) => {
+            const active = !space.menu && activeSpace === space.id;
+            return (
+              <button
+                key={space.id}
+                type="button"
+                onClick={() => (space.menu ? setChatSheet('menu') : setActiveSpace(space.id as ChatSpace))}
+                className={cn(
+                  'flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors',
+                  active ? 'bg-[#15EA3E] text-black' : 'bg-white/[0.04] text-white/55'
+                )}
+              >
+                <AfriZiaIcon name={space.icon} size={16} />
+                <span className="max-w-full truncate text-[9px] font-black uppercase tracking-[0.06em]">{space.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
-      <div className="shrink-0 border-b border-gray-900 px-4 py-3">
-        <div className="grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+      <div className="africhat-space-controls shrink-0 border-b border-gray-900 px-4 py-3">
+        <div className="africhat-mode-switch grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
           {[
             { id: 'social' as const, label: 'Mode social' },
             { id: 'pro' as const, label: 'Mode pro' }
@@ -2659,7 +3555,7 @@ export default function ChatRoom() {
                 chatMode === mode.id ? 'bg-[#15EA3E] text-black' : 'text-white/45'
               )}
             >
-              {mode.label}
+              {mode.label}{modeThreadCounts[mode.id] ? ` (${modeThreadCounts[mode.id]})` : ''}
             </button>
           ))}
         </div>
@@ -2677,7 +3573,7 @@ export default function ChatRoom() {
                 type="button"
                 onClick={() => setChatFilter(filter.id)}
                 className={cn(
-                  'shrink-0 rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] transition-colors',
+                  'africhat-filter-chip shrink-0 rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] transition-colors',
                   chatFilter === filter.id ? 'bg-white text-black' : 'bg-white/[0.055] text-white/48'
                 )}
               >
@@ -2705,22 +3601,38 @@ export default function ChatRoom() {
             {chatMode === 'pro' && (
               <div className="grid grid-cols-4 gap-2 rounded-[1.35rem] border border-[#15EA3E]/18 bg-[#071007] p-3">
                 {[
-                  { label: 'Clients', icon: 'profile' as AfriSellIconName },
-                  { label: 'Commandes', icon: 'order' as AfriSellIconName },
-                  { label: 'Paiement', icon: 'pay' as AfriSellIconName },
-                  { label: 'Réponses', icon: 'chat' as AfriSellIconName }
+                  { label: 'Clients', icon: 'profile' as AfriZiaIconName, onClick: () => setChatFilter('contacts') },
+                  { label: 'Commandes', icon: 'order' as AfriZiaIconName, onClick: () => navigate('/market/orders') },
+                  { label: 'Paiement', icon: 'pay' as AfriZiaIconName, onClick: () => navigate('/wallet') },
+                  { label: 'Tableau de bord', icon: 'work' as AfriZiaIconName, onClick: () => navigate('/business') }
                 ].map((action) => (
                   <button
                     key={action.label}
                     type="button"
-                    onClick={() => showActionStatus(`${action.label} pro prêt dans AfriChat.`, 'success', true)}
+                    onClick={action.onClick}
                     className="flex min-w-0 flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-black/24 px-2 py-3 text-white/62"
                   >
-                    <AfriSellIcon name={action.icon} size={17} className="text-[#15EA3E]" />
+                    <AfriZiaIcon name={action.icon} size={17} className="text-[#15EA3E]" />
                     <span className="max-w-full truncate text-[9px] font-black uppercase tracking-[0.08em]">{action.label}</span>
                   </button>
                 ))}
               </div>
+            )}
+            {chatMode === 'pro' && (
+              <button
+                type="button"
+                onClick={() => navigate('/promos')}
+                className="flex w-full items-center gap-3 overflow-hidden rounded-[1.35rem] border border-[#F5B731]/30 bg-[linear-gradient(110deg,#2a1d00,#0b1a0e)] p-3 text-left"
+              >
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#F5B731] text-black">
+                  <AfriZiaIcon name="flash" size={19} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[9px] font-black uppercase tracking-[0.18em] text-[#F5B731]">Espace publicitaire</span>
+                  <span className="block truncate text-xs font-black text-white">Boostez vos produits auprès de vos clients ZikChat</span>
+                </span>
+                <AfriZiaIcon name="arrow" size={14} className="shrink-0 text-white/40" />
+              </button>
             )}
             {incomingRequests.length > 0 && (
               <div className="space-y-2 rounded-[1.35rem] border border-[#15EA3E]/18 bg-[#071007] p-3">
@@ -2731,7 +3643,7 @@ export default function ChatRoom() {
                       <Avatar title={request.fromName} src={request.fromAvatar} size="sm" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-xs font-black text-white">{request.fromName}</p>
-                        <p className="mt-0.5 truncate text-[10px] font-semibold text-white/42">{request.fromEmail || request.fromPhone || 'Demande AfriChat'}</p>
+                        <p className="mt-0.5 truncate text-[10px] font-semibold text-white/42">{request.fromEmail || request.fromPhone || 'Demande ZikChat'}</p>
                       </div>
                     </div>
                     <div className="mt-3 grid grid-cols-2 gap-2">
@@ -2748,7 +3660,7 @@ export default function ChatRoom() {
             )}
 
             {loading ? (
-              <EmptyState icon="chat" title="Chargement" body="Recuperation de tes discussions AfriChat." />
+              <EmptyState icon="chat" title="Chargement" body="Recuperation de tes discussions ZikChat." />
             ) : chatFilter === 'contacts' ? (
               filteredContacts.length > 0 ? (
                 <div className="space-y-2">
@@ -2762,7 +3674,7 @@ export default function ChatRoom() {
                   ))}
                 </div>
               ) : (
-                <EmptyState icon="profile" title="Aucun contact" body="Tes contacts AfriChat apparaîtront ici." />
+                <EmptyState icon="profile" title="Aucun contact" body="Tes contacts ZikChat apparaîtront ici." />
               )
             ) : visibleChatThreads.length ? (
               visibleChatThreads.map((thread) => (
@@ -2781,7 +3693,7 @@ export default function ChatRoom() {
               <div className="space-y-2 rounded-[1.35rem] border border-white/10 bg-[#050505] p-3">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="text-xs font-black text-white">Groupes Kialanda</p>
+                  <p className="text-xs font-black text-white">Groupes Kyaghanda</p>
                   <p className="mt-0.5 text-[10px] font-semibold text-white/42">Tes groupes apparaissent dans Chat.</p>
                 </div>
                 <button
@@ -2820,12 +3732,12 @@ export default function ChatRoom() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => void createThread('village', { title: 'Village privé', status: 'Accès restreint', nextSpace: 'village' })}
+                    onClick={() => setChatSheet('villageNew')}
                     disabled={Boolean(creatingThread)}
                     className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#15EA3E] text-black disabled:bg-gray-800 disabled:text-gray-500"
-                    aria-label="Créer un Village"
+                    aria-label="Nouveau village"
                   >
-                    <AfriSellIcon name="plus" size={16} />
+                    <AfriZiaIcon name="plus" size={16} />
                   </button>
                 </div>
                 {filteredVillageThreads.map((thread) => (
@@ -2837,7 +3749,7 @@ export default function ChatRoom() {
                 <div className="rounded-[1.6rem] border border-[#15EA3E]/20 bg-[#071007] p-4">
                   <div className="flex items-center gap-3">
                     <div className="flex h-12 w-12 items-center justify-center rounded-[1.2rem_0.75rem_1.2rem_0.75rem] bg-[#15EA3E] text-black">
-                      <AfriSellIcon name="hub" size={19} />
+                      <AfriZiaIcon name="hub" size={19} />
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-black text-white">Créer ton premier Village</p>
@@ -2847,7 +3759,7 @@ export default function ChatRoom() {
                 </div>
                 <div className="grid grid-cols-1 gap-2">
                   {[
-                    { label: 'Village privé', status: 'Accès restreint', body: 'Communauté fermée sur invitation.' },
+                    { label: 'Village ordinaire', status: 'Communauté', body: 'Famille, amis, quartier, église, association : sur invitation.' },
                     { label: "Village d'achat", status: 'Acheteurs groupés', body: 'Créé par les acheteurs pour négocier ensemble.' },
                     { label: 'Village business', status: 'Business restreint', body: 'Entrepreneurs, entreprises, freelances et formateurs.' }
                   ].map((item) => (
@@ -2879,15 +3791,26 @@ export default function ChatRoom() {
               <input ref={storyInputRef} type="file" accept="image/*,video/*" onChange={handleStoryFileSelect} className="hidden" />
               <div className="flex items-center gap-3">
                 <div className="relative flex h-14 w-14 items-center justify-center rounded-full border-2 border-[#15EA3E] bg-[#15EA3E]/10 text-[#15EA3E]">
-                  <AfriSellIcon name="video" size={21} />
+                  <AfriZiaIcon name="video" size={21} />
                   <span className="absolute -bottom-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#15EA3E] text-black">
-                    <AfriSellIcon name="plus" size={13} />
+                    <AfriZiaIcon name="plus" size={13} />
                   </span>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-white">Story AfriChat</p>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-gray-500">Partage un moment court avec tes contacts et villages.</p>
+                  <p className="text-sm font-black text-white">Mon statut</p>
+                  <p className="mt-1 text-xs font-semibold leading-relaxed text-gray-500">Photo ou vidéo visible 24 h par tes contacts.</p>
                 </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                <button type="button" onClick={() => storyInputRef.current?.click()} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#15EA3E] py-2 text-[10px] font-black uppercase text-black">
+                  <AfriZiaIcon name="plus" size={12} /> Story
+                </button>
+                <button type="button" onClick={() => navigate('/create?intent=product&module=market')} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] py-2 text-[10px] font-black uppercase text-white/75">
+                  <AfriZiaIcon name="market" size={12} /> Vitrine
+                </button>
+                <button type="button" onClick={() => showComingSoon('Confidentialité des stories')} className="flex items-center justify-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] py-2 text-[10px] font-black uppercase text-white/75">
+                  <AfriZiaIcon name="lock" size={12} /> Confid.
+                </button>
               </div>
               {storyPreview && (
                 <div className="mt-4 overflow-hidden rounded-2xl border border-white/10 bg-black">
@@ -2919,91 +3842,206 @@ export default function ChatRoom() {
                 </button>
               </div>
             </div>
-            {visibleStories.length ? (
-              <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-1">
-                {visibleStories.map((story) => (
-                  <button
-                    key={story.id}
-                    type="button"
-                    onClick={() => openStoryViewer(story)}
-                    className="relative h-48 w-32 shrink-0 overflow-hidden rounded-[1.35rem] border border-white/10 bg-[#050505] text-left active:scale-[0.98]"
-                  >
-                    {story.resourceType === 'video' ? (
-                      <video src={story.mediaUrl} muted playsInline className="h-full w-full object-cover" />
-                    ) : (
-                      <img src={story.mediaUrl} alt={story.caption || story.authorName} className="h-full w-full object-cover" />
-                    )}
-                    <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.18),transparent_34%,rgba(0,0,0,0.86))]" />
-                    <div className="absolute left-2 top-2 h-8 w-8 overflow-hidden rounded-full border-2 border-[#15EA3E] bg-black">
-                      {story.authorAvatar ? (
-                        <img src={story.authorAvatar} alt={story.authorName} className="h-full w-full object-cover" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-[9px] font-black text-[#15EA3E]">{getInitials(story.authorName)}</div>
-                      )}
+            {(() => {
+              const search = normalizedQuery;
+              const groups = new Map<string, ChatStory[]>();
+              visibleStories
+                .filter((story) => !search || `${story.authorName} ${story.caption}`.toLowerCase().includes(search))
+                .forEach((story) => groups.set(story.authorId, [...(groups.get(story.authorId) || []), story]));
+              const mine = groups.get(user?.uid || '') || [];
+              const others = Array.from(groups.entries()).filter(([authorId]) => authorId !== user?.uid);
+              const myViews = mine.reduce((total, story) => total + Number(story.viewsCount || 0), 0);
+              return (
+                <>
+                  {mine.length > 0 && (
+                    <button type="button" onClick={() => openStoryViewer(mine[0])} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-[#050505] p-3 text-left">
+                      <span className="rounded-full border-2 border-[#15EA3E] p-0.5"><Avatar title={mine[0].authorName} src={mine[0].authorAvatar} size="sm" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-black text-white">Mes stories ({mine.length})</span>
+                        <span className="block text-[11px] font-semibold text-white/45">{myViews} vue{myViews > 1 ? 's' : ''} · {mine.reduce((total, story) => total + Number(story.kissesCount || 0), 0)} bisous</span>
+                      </span>
+                      <AfriZiaIcon name="eye" size={16} className="text-[#15EA3E]" />
+                    </button>
+                  )}
+                  <p className="px-1 pt-1 text-[10px] font-black uppercase tracking-[0.18em] text-white/40">Récentes</p>
+                  {others.length ? (
+                    <div className="space-y-1.5">
+                      {others.map(([authorId, authorStories]) => {
+                        const latest = authorStories[0];
+                        return (
+                          <button key={authorId} type="button" onClick={() => openStoryViewer(latest)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-white/[0.04]">
+                            <span className="relative shrink-0 rounded-full border-2 border-[#15EA3E] p-0.5">
+                              {latest.authorAvatar ? (
+                                <img src={latest.authorAvatar} alt="" className="h-11 w-11 rounded-full object-cover" />
+                              ) : (
+                                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#15EA3E]/10 text-xs font-black text-[#15EA3E]">{getInitials(latest.authorName)}</span>
+                              )}
+                              {authorStories.length > 1 && <span className="absolute -bottom-1 -right-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15EA3E] px-1 text-[9px] font-black text-black">{authorStories.length}</span>}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-sm font-black text-white">{latest.authorName}</span>
+                              <span className="block truncate text-[11px] font-semibold text-white/45">{formatChatTime(latest.createdAt)}{latest.caption ? ` · ${latest.caption}` : ''}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
                     </div>
-                    <div className="absolute inset-x-0 bottom-0 p-2">
-                      <p className="truncate text-[10px] font-black text-white">{story.authorName}</p>
-                      {story.caption && <p className="mt-0.5 line-clamp-2 text-[9px] font-semibold leading-snug text-white/58">{story.caption}</p>}
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <EmptyState icon="video" title="Aucune story" body="Les stories de tes contacts acceptés seront affichées ici." />
-            )}
+                  ) : (
+                    <EmptyState icon="video" title="Aucune story" body="Les stories de tes contacts acceptés seront affichées ici." />
+                  )}
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#050505] p-3">
+                    <span className="min-w-0">
+                      <span className="block text-sm font-black text-white">Chaînes</span>
+                      <span className="block text-[11px] font-semibold text-white/45">Suis les chaînes des marques, créateurs et villages.</span>
+                    </span>
+                    <button type="button" onClick={() => showComingSoon('Chaînes ZikChat')} className="shrink-0 rounded-xl bg-[#15EA3E] px-3 py-2 text-[10px] font-black uppercase text-black">Découvrir</button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
 
         {activeSpace === 'call' && (
           <div className="space-y-3">
-            <div className="rounded-[1.6rem] border border-[#15EA3E]/20 bg-[#071007] p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-[0.8rem_1.35rem_0.8rem_1.35rem] bg-[#15EA3E] text-black">
-                  <AfriSellIcon name="phone" size={18} />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-black text-white">Appels AfriChat</p>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-white/52">Les appels audio et vidéo seront reliés à tes contacts acceptés.</p>
-                </div>
-              </div>
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => showActionStatus('Appel audio en préparation.', 'success', true)} className="rounded-2xl bg-[#15EA3E] py-3 text-[10px] font-black uppercase tracking-wider text-black">
-                  Audio
+            <div className="grid grid-cols-4 gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+              {([
+                ['calls', 'Appels'],
+                ['schedule', 'Planifier'],
+                ['favorites', 'Favoris'],
+                ['history', 'Historique']
+              ] as const).map(([id, label]) => (
+                <button key={id} type="button" onClick={() => setCallTab(id)} className={cn('rounded-xl py-2 text-[10px] font-black uppercase tracking-wide', callTab === id ? 'bg-[#15EA3E] text-black' : 'text-white/50')}>
+                  {label}
                 </button>
-                <button type="button" onClick={() => showActionStatus('Appel vidéo en préparation.', 'success', true)} className="rounded-2xl border border-white/10 bg-white/[0.05] py-3 text-[10px] font-black uppercase tracking-wider text-white/70">
-                  Vidéo
-                </button>
-              </div>
+              ))}
             </div>
-            <EmptyState icon="phone" title="Aucun appel" body="L'historique des appels AfriChat apparaîtra ici." />
+            {callTab === 'calls' && (
+              <>
+                <p className="px-1 text-[11px] font-semibold leading-relaxed text-white/45">Appelle un contact en audio ou en vidéo. Les appels seront activés très bientôt.</p>
+                {filteredContacts.filter((contact) => !contact.id.startsWith('device_')).length ? (
+                  <div className="space-y-1.5">
+                    {filteredContacts.filter((contact) => !contact.id.startsWith('device_')).slice(0, 40).map((contact) => (
+                      <div key={contact.id} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#050505] p-2.5">
+                        <Avatar title={contact.displayName} src={contact.avatarURL} size="sm" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-black text-white">{contact.displayName}</span>
+                        <button type="button" onClick={() => showComingSoon('Appel audio ZikChat')} className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#15EA3E]/10 text-[#15EA3E]" aria-label={`Appel audio avec ${contact.displayName}`}>
+                          <AfriZiaIcon name="phone" size={15} />
+                        </button>
+                        <button type="button" onClick={() => showComingSoon('Appel vidéo ZikChat')} className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#15EA3E]/10 text-[#15EA3E]" aria-label={`Appel vidéo avec ${contact.displayName}`}>
+                          <AfriZiaIcon name="video" size={15} />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <EmptyState icon="phone" title="Aucun contact" body="Ajoute des contacts pour pouvoir les appeler." />
+                )}
+              </>
+            )}
+            {callTab === 'schedule' && (
+              <div className="rounded-[1.6rem] border border-[#15EA3E]/20 bg-[#071007] p-4 text-center">
+                <AfriZiaIcon name="clock" size={24} className="mx-auto text-[#15EA3E]" />
+                <p className="mt-2 text-sm font-black text-white">Planifier un appel</p>
+                <p className="mt-1 text-xs font-semibold leading-relaxed text-white/50">Programme un appel audio ou vidéo avec un contact, un Kyaghanda ou un village.</p>
+                <button type="button" onClick={() => showComingSoon('Planifier un appel')} className="mt-3 rounded-xl bg-[#15EA3E] px-4 py-2 text-[10px] font-black uppercase text-black">Planifier</button>
+              </div>
+            )}
+            {callTab === 'favorites' && (
+              <EmptyState icon="star" title="Aucun favori" body="Tes contacts favoris pour les appels apparaîtront ici." />
+            )}
+            {callTab === 'history' && (
+              <EmptyState icon="phone" title="Aucun appel" body="L'historique des appels ZikChat apparaîtra ici." />
+            )}
           </div>
         )}
       </div>
 
-      <nav className="pointer-events-none absolute inset-x-0 bottom-2 z-30 px-4">
-        <div className="grid grid-cols-4 gap-1 bg-transparent">
-          {chatSpaces.map((space) => {
-            const active = activeSpace === space.id;
-
-            return (
-              <button
-                key={space.id}
-                type="button"
-                onClick={() => setActiveSpace(space.id)}
-                className={cn(
-                  'pointer-events-auto relative flex min-w-0 flex-col items-center gap-0.5 px-1.5 py-1 transition-colors',
-                  active ? 'text-[#15EA3E]' : 'text-white/45'
-                )}
-              >
-                <ChatSpaceIcon id={space.id} icon={space.icon} active={active} />
-                <span className={cn('max-w-full truncate text-[8px] font-black uppercase tracking-[0.08em]', active ? 'text-[#15EA3E]' : 'text-white/42')}>
-                  {space.label}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {chatSheet === 'villageNew' && (
+        <ChatActionSheet
+          title="Nouveau village"
+          subtitle="Choisis le type"
+          onClose={() => setChatSheet(null)}
+          items={[
+            { label: 'Village ordinaire — communauté sur invitation', icon: 'hub', onClick: () => void createThread('village', { title: 'Village ordinaire', status: 'Communauté', nextSpace: 'village' }) },
+            { label: 'Village d’achat — acheter ensemble, payer moins', icon: 'cart', onClick: () => void createThread('village', { title: 'Village d\'achat', status: 'Acheteurs groupés', nextSpace: 'village' }) },
+            { label: 'Village business — entrepreneurs et pros', icon: 'work', onClick: () => void createThread('village', { title: 'Village business', status: 'Business restreint', nextSpace: 'village' }) }
+          ]}
+        />
+      )}
+      {chatSheet === 'plus' && (
+        <ChatActionSheet
+          title="Nouveau"
+          subtitle="ZikChat"
+          onClose={() => setChatSheet(null)}
+          items={[
+            { label: 'Sélectionner un contact', icon: 'contact', hint: String(filteredContacts.length), onClick: () => { setActiveSpace('chat'); setChatFilter('contacts'); } },
+            { label: 'Nouveau contact', icon: 'plus', onClick: () => setShowAddContactPanel(true) },
+            { label: 'Créer un Kyaghanda (groupe)', icon: 'contact', onClick: () => void createThread('kyaghanda', { title: 'Nouveau Kyaghanda', status: 'Groupe privé', nextSpace: 'chat' }) },
+            { label: 'Créer un village (communauté)', icon: 'hub', onClick: () => setChatSheet('villageNew') },
+            { label: 'Publier une Story', icon: 'video', onClick: () => { setActiveSpace('story'); window.setTimeout(() => storyInputRef.current?.click(), 80); } },
+            { label: 'Scanner un QR AfriZia', icon: 'scan', onClick: () => void startQrScanner() }
+          ]}
+        />
+      )}
+      {chatSheet === 'more' && (
+        <ChatActionSheet
+          title="Options"
+          subtitle="ZikChat"
+          onClose={() => setChatSheet(null)}
+          items={[
+            { label: 'Paramètres de contact', icon: 'contact', onClick: () => { setActiveSpace('chat'); setChatFilter('contacts'); } },
+            { label: 'Inviter une personne', icon: 'share', onClick: () => void inviteToZikChat() },
+            { label: 'Contacts', icon: 'profile', hint: String(filteredContacts.length), onClick: () => { setActiveSpace('chat'); setChatFilter('contacts'); } },
+            { label: 'Actualiser', icon: 'signal', onClick: () => window.location.reload() },
+            { label: 'Exporter mes discussions', icon: 'deposit', onClick: exportThreadList },
+            { label: 'Aide', icon: 'comment', onClick: () => navigate('/profile?panel=support') }
+          ]}
+        />
+      )}
+      {chatSheet === 'menu' && (
+        <ChatActionSheet
+          title={myDisplayName}
+          subtitle="Menu ZikChat"
+          onClose={() => setChatSheet(null)}
+          items={[
+            { label: 'Messages importants', icon: 'star', hint: String(importantEntries.length), onClick: () => setChatSheet('important') },
+            { label: 'Appareils connectés', icon: 'app', onClick: () => navigate('/profile?panel=security') },
+            { label: 'Paramètres', icon: 'settings', onClick: () => setShowChatSettings(true) },
+            { label: chatMode === 'pro' ? 'Passer en mode social' : 'Passer en mode pro', icon: 'work', onClick: () => setChatMode(chatMode === 'pro' ? 'social' : 'pro') },
+            { label: 'Changer de compte', icon: 'account', onClick: () => navigate('/profile?panel=multiAccount') }
+          ]}
+        />
+      )}
+      {chatSheet === 'important' && (
+        <ChatActionSheet title="Messages importants" subtitle="Toutes les discussions" onClose={() => setChatSheet(null)}>
+          {importantEntries.length ? (
+            <div className="space-y-1.5">
+              {importantEntries
+                .sort(([, first], [, second]) => second.createdAt - first.createdAt)
+                .map(([messageId, item]) => (
+                  <button
+                    key={messageId}
+                    type="button"
+                    onClick={() => {
+                      setChatSheet(null);
+                      setActiveSpace('chat');
+                      setActiveThreadId(item.threadId);
+                      window.setTimeout(() => scrollToMessage(messageId), 700);
+                    }}
+                    className="flex w-full items-start gap-2 rounded-xl bg-white/[0.04] px-3 py-2 text-left"
+                  >
+                    <AfriZiaIcon name="star" size={13} className="mt-0.5 shrink-0 fill-current text-[#FFD84D]" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">{item.threadTitle}</span>
+                      <span className="line-clamp-2 text-[12px] font-semibold text-white/80">{item.text || 'Pièce jointe'}</span>
+                    </span>
+                  </button>
+                ))}
+            </div>
+          ) : <p className="text-[11px] font-semibold text-white/45">Appuie sur un message puis « Marquer important » pour le retrouver ici.</p>}
+        </ChatActionSheet>
+      )}
       {showAddContactPanel && (
         <div className="absolute inset-0 z-50 flex items-end bg-black/55 backdrop-blur-sm">
           <section className="w-full rounded-t-[2rem] border-t border-white/10 bg-[#050505] p-5 shadow-[0_-24px_60px_rgba(0,0,0,0.5)]">
@@ -3013,15 +4051,15 @@ export default function ChatRoom() {
                 <h2 className="mt-1 text-lg font-black text-white">Ajouter hors contacts</h2>
               </div>
               <button type="button" onClick={() => setShowAddContactPanel(false)} className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/55">
-                <AfriSellIcon name="close" size={14} />
+                <AfriZiaIcon name="close" size={14} />
               </button>
             </div>
             <label className="flex h-12 items-center gap-3 rounded-2xl border border-white/10 bg-black/35 px-3">
-              <AfriSellIcon name="mail" size={16} className="text-white/35" />
+              <AfriZiaIcon name="mail" size={16} className="text-white/35" />
               <input
                 value={manualContactValue}
                 onChange={(event) => setManualContactValue(event.target.value)}
-                placeholder="Email, numéro ou code QR AfriSell"
+                placeholder="Email, numéro ou code QR AfriZia"
                 className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-white/28"
               />
             </label>
@@ -3030,7 +4068,7 @@ export default function ChatRoom() {
             </p>
             {manualLookupLoading && (
               <p className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[10px] font-black uppercase tracking-wider text-white/45">
-                Recherche dans AfriSell...
+                Recherche dans AfriZia...
               </p>
             )}
             {!manualLookupLoading && manualContactValue.trim().length >= 3 && !manualLookupResult && (
@@ -3042,16 +4080,16 @@ export default function ChatRoom() {
               <div className="mt-3 rounded-[1.35rem] border border-[#15EA3E]/20 bg-[#071007] p-3">
                 <div className="flex items-center gap-3">
                   <Avatar
-                    title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}
+                    title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}
                     src={manualLookupResult.profile.logoURL || manualLookupResult.profile.photoURL}
                     size="lg"
                   />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-black text-white">
-                      {manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}
+                      {manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}
                     </p>
                     <p className="mt-1 truncate text-[10px] font-semibold text-white/45">
-                      {[manualLookupResult.profile.city, manualLookupResult.profile.country].filter(Boolean).join(', ') || manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriSell'}
+                      {[manualLookupResult.profile.city, manualLookupResult.profile.country].filter(Boolean).join(', ') || manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriZia'}
                     </p>
                     {manualLookupResult.id === user?.uid && (
                       <p className="mt-1 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">C&apos;est ton compte</p>
@@ -3119,7 +4157,7 @@ export default function ChatRoom() {
               className="flex h-10 w-10 items-center justify-center rounded-2xl bg-black/50 text-white backdrop-blur"
               aria-label="Fermer la story"
             >
-              <AfriSellIcon name="close" size={16} />
+              <AfriZiaIcon name="close" size={16} />
             </button>
             <div className="min-w-0 flex flex-1 items-center gap-3 px-3">
               <Avatar title={activeStory.authorName} src={activeStory.authorAvatar} size="sm" />
@@ -3136,13 +4174,53 @@ export default function ChatRoom() {
               className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#15EA3E]/30 bg-[#15EA3E]/15 text-[#15EA3E] backdrop-blur"
               aria-label="Télécharger la story"
             >
-              <AfriSellIcon name="clip" size={16} />
+              <AfriZiaIcon name="clip" size={16} />
             </a>
+            <button
+              type="button"
+              onClick={() => setStoryMenuOpen(true)}
+              className="ml-2 flex h-10 w-9 items-center justify-center rounded-2xl bg-black/50 text-white backdrop-blur"
+              aria-label="Options de la story"
+            >
+              <span className="flex flex-col gap-[3px]"><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /></span>
+            </button>
           </header>
+          {storyMenuOpen && (
+            <ChatActionSheet
+              title={activeStory.caption || activeStory.authorName}
+              subtitle="Story"
+              onClose={() => setStoryMenuOpen(false)}
+              items={[
+                { label: 'Statistiques', icon: 'eye', hint: `${activeStory.viewsCount || 0} vues · ${activeStory.kissesCount || 0} bisous`, onClick: () => showFlash(`${activeStory.viewsCount || 0} vue(s) et ${activeStory.kissesCount || 0} bisous sur cette story.`, 'info') },
+                { label: 'Partager', icon: 'share', onClick: () => void shareLink({ url: activeStory.mediaUrl, title: `Story de ${activeStory.authorName}`, text: activeStory.caption }).catch(() => undefined) },
+                { label: 'Télécharger', icon: 'deposit', onClick: () => window.open(activeStory.mediaUrl, '_blank', 'noopener') },
+                ...(activeStory.authorId === user?.uid
+                  ? [{
+                    label: 'Supprimer ma story',
+                    icon: 'close' as AfriZiaIconName,
+                    danger: true,
+                    onClick: () => {
+                      if (!window.confirm('Supprimer cette story ?')) return;
+                      const story = activeStory;
+                      void set(ref(realtimeDb, `chatStories/${story.authorId}/${story.id}`), null)
+                        .then(() => {
+                          closeStoryViewer();
+                          showFlash('Story supprimée.', 'success');
+                        })
+                        .catch(() => showFlash('Suppression impossible pour le moment.', 'error'));
+                    }
+                  }]
+                  : [
+                    { label: 'Mettre en sourdine', icon: 'notifications' as AfriZiaIconName, onClick: () => showComingSoon('Mettre une story en sourdine') },
+                    { label: 'Signaler', icon: 'shield' as AfriZiaIconName, onClick: () => navigate('/profile?panel=support') }
+                  ])
+              ]}
+            />
+          )}
           <div className="relative z-10 mt-auto px-4 pb-7">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/42 px-3 py-2 text-[10px] font-black text-white/70 backdrop-blur">
-                <AfriSellIcon name="eye" size={14} className="text-[#15EA3E]" />
+                <AfriZiaIcon name="eye" size={14} className="text-[#15EA3E]" />
                 <span>{activeStory.viewsCount || 0} vue{Number(activeStory.viewsCount || 0) > 1 ? 's' : ''}</span>
               </div>
               <button
@@ -3150,7 +4228,7 @@ export default function ChatRoom() {
                 onClick={() => void sendStoryKiss(activeStory)}
                 className="flex items-center gap-2 rounded-2xl border border-[#15EA3E]/35 bg-[#15EA3E]/18 px-3 py-2 text-[10px] font-black text-[#15EA3E] backdrop-blur active:scale-[0.96]"
               >
-                <AfriSellIcon name="kiss" size={16} />
+                <AfriZiaIcon name="kiss" size={16} />
                 <span>{activeStory.authorId === user?.uid ? 'Ouvrir bisous' : 'Bisous'} · {activeStory.kissesCount || 0}</span>
               </button>
             </div>
@@ -3176,7 +4254,7 @@ export default function ChatRoom() {
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black disabled:bg-gray-800 disabled:text-gray-500"
                 aria-label="Envoyer la réponse"
               >
-                <AfriSellIcon name="send" size={15} />
+                <AfriZiaIcon name="send" size={15} />
               </button>
             </form>
             {storyReplyStatus && (
@@ -3200,10 +4278,10 @@ export default function ChatRoom() {
               }}
               className="flex h-10 w-10 items-center justify-center rounded-2xl bg-black/45 text-white backdrop-blur"
             >
-              <AfriSellIcon name="close" size={16} />
+              <AfriZiaIcon name="close" size={16} />
             </button>
             <div className="text-center">
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">AfriChat</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">ZikChat</p>
               <h2 className="text-sm font-black">Scanner utilisateur</h2>
             </div>
             <div className="h-10 w-10" />
@@ -3215,7 +4293,7 @@ export default function ChatRoom() {
               <div className="absolute -right-1 -top-1 h-10 w-10 rounded-tr-[2rem] border-r-4 border-t-4 border-white" />
               <div className="absolute -bottom-1 -left-1 h-10 w-10 rounded-bl-[2rem] border-b-4 border-l-4 border-white" />
               <div className="absolute -bottom-1 -right-1 h-10 w-10 rounded-br-[2rem] border-b-4 border-r-4 border-white" />
-              <AfriSellIcon name="scan" size={34} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white/30" />
+              <AfriZiaIcon name="scan" size={34} className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-white/30" />
             </div>
           </section>
           <section className="relative z-10 rounded-t-[2rem] border-t border-white/10 bg-[#050705]/95 p-5 pb-8 backdrop-blur">
@@ -3224,13 +4302,13 @@ export default function ChatRoom() {
               <div className="mt-4 rounded-2xl border border-[#15EA3E]/20 bg-[#071007] p-3">
                 <div className="flex items-center gap-3">
                   <Avatar
-                    title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}
+                    title={manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}
                     src={manualLookupResult.profile.logoURL || manualLookupResult.profile.photoURL}
                     size="sm"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-xs font-black text-white">{manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriSell'}</p>
-                    <p className="mt-0.5 truncate text-[10px] font-semibold text-white/42">{manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriSell'}</p>
+                    <p className="truncate text-xs font-black text-white">{manualLookupResult.profile.businessName || manualLookupResult.profile.displayName || 'Utilisateur AfriZia'}</p>
+                    <p className="mt-0.5 truncate text-[10px] font-semibold text-white/42">{manualLookupResult.profile.email || manualLookupResult.profile.phone || 'Profil AfriZia'}</p>
                   </div>
                   <button type="button" onClick={() => navigate(`/u/${manualLookupResult.id}`)} className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2 text-[9px] font-black uppercase tracking-wider text-white/70">
                     Profil
@@ -3240,7 +4318,7 @@ export default function ChatRoom() {
             )}
             <div className="mt-4 flex gap-2">
               <label className="flex h-12 flex-1 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3">
-                <AfriSellIcon name="keyboard" size={16} className="text-white/35" />
+                <AfriZiaIcon name="keyboard" size={16} className="text-white/35" />
                 <input
                   value={manualContactValue}
                   onChange={(event) => setManualContactValue(event.target.value)}
@@ -3264,6 +4342,8 @@ export default function ChatRoom() {
         <ChatSettingsSheet
           onClose={() => setShowChatSettings(false)}
           onOpenScanner={() => void startQrScanner()}
+          onNavigate={(path) => navigate(path)}
+          onInvite={() => void inviteToZikChat()}
         />
       )}
     </div>

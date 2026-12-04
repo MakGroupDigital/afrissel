@@ -1,11 +1,40 @@
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AfriSellIcon } from '../components/AfriSellIcon';
+import {
+  ChartColumn,
+  Check,
+  ChevronDown,
+  CirclePlus,
+  Download,
+  Eye,
+  EyeOff,
+  Flag,
+  Gauge,
+  Gift,
+  LayoutGrid,
+  Link2,
+  Lock,
+  Megaphone,
+  MessageCircle,
+  Pause,
+  Pencil,
+  Pin,
+  Play,
+  Send,
+  Share2,
+  Square,
+  Trash2,
+  Users,
+  X
+} from 'lucide-react';
+import { AfriZiaIcon } from '../components/AfriZiaIcon';
+import { AfriZiaLoadingState } from '../components/AfriZiaLottie';
 import {
   AfriMarketComment,
   AfriMarketContent,
   formatMarketPrice,
   formatMarketTime,
+  getContentDisplayTitle,
   toCheckoutProduct,
   useAfriMarket
 } from '../hooks/useAfriMarket';
@@ -13,7 +42,10 @@ import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
 import { useAppStore } from '../store/useAppStore';
 import { cn } from '../lib/utils';
 import { shareVillageDealToAfriChat } from '../domains/commerce';
-import type { AfriSellUserProfile } from '../hooks/useFirebaseAuth';
+import { AFRIZIA_ICON_TRANSPARENT, AFRIZIA_NAME_LOGO } from '../lib/branding';
+import { showComingSoon, showFlash } from '../store/useNotificationCenter';
+import { toFrenchPublishError } from '../lib/publishErrors';
+import type { AfriZiaUserProfile } from '../hooks/useFirebaseAuth';
 
 type QuickPanel = 'cart' | 'orders' | 'following' | null;
 type FeedFilter = 'live' | 'for-you' | 'following' | 'paid' | 'friends';
@@ -24,7 +56,7 @@ const MARKET_BUSINESS_SERVICE_IDS = new Set(['store', 'supplier', 'producer']);
 
 const getFavoriteStorageKey = (uid?: string) => `${ABC_FAVORITES_KEY}:${uid || 'guest'}`;
 
-const hasMarketBusinessAccount = (profile?: AfriSellUserProfile | null) => {
+const hasMarketBusinessAccount = (profile?: AfriZiaUserProfile | null) => {
   if (!profile) return false;
   const accounts = [
     profile.businessAccount,
@@ -70,6 +102,45 @@ const textFeedStyles: Record<string, string> = {
   clean: 'bg-[linear-gradient(135deg,#F8FFF9,#DDF8E4)] text-[#071007]'
 };
 
+const PLAYBACK_RATES = [0.5, 1, 1.25, 1.5, 2];
+const FOLLOW_PREFS_KEY = 'afrizia:abc-follow-prefs';
+const HIDDEN_CONTENT_KEY = 'afrizia:abc-not-interested';
+type FollowPreference = 'all' | 'featured' | 'favorites';
+const followPreferenceLabels: Record<FollowPreference, string> = {
+  all: 'Tous',
+  featured: 'À la Une',
+  favorites: 'Mes préférés'
+};
+
+const formatCount = (value?: number) => {
+  const count = Number(value || 0);
+  if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(count >= 10_000_000 ? 0 : 1).replace('.', ',')} M`;
+  if (count >= 1_000) return `${(count / 1_000).toFixed(count >= 10_000 ? 0 : 1).replace('.', ',')} k`;
+  return String(count);
+};
+
+const readJsonStore = <T,>(key: string, fallback: T): T => {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+// Le titre n'est affiché que s'il apporte une information (pas un simple début de description).
+const getVisibleTitle = (content: AfriMarketContent) => {
+  const title = (content.title || '').trim();
+  if (!title) return '';
+  const firstLine = (content.description || '').trim().split('\n')[0]?.trim() || '';
+  if (firstLine && (firstLine === title || firstLine.startsWith(title))) return '';
+  return title;
+};
+
+const getDownloadUrl = (url: string) => (
+  url.includes('/upload/') && !url.includes('fl_attachment') ? url.replace('/upload/', '/upload/fl_attachment/') : url
+);
+
 function CreatorAvatar({ content }: { content: AfriMarketContent }) {
   const initials = content.authorName
     .trim()
@@ -79,7 +150,7 @@ function CreatorAvatar({ content }: { content: AfriMarketContent }) {
     .join('') || 'AF';
 
   return (
-    <div className="h-9 w-9 overflow-hidden rounded-full border border-[#15EA3E]/30 bg-gray-900">
+    <div className="h-10 w-10 overflow-hidden rounded-full border-2 border-white/80 bg-gray-900">
       {content.authorAvatar ? (
         <img src={content.authorAvatar} alt={content.authorName} className="h-full w-full object-cover" />
       ) : (
@@ -91,18 +162,63 @@ function CreatorAvatar({ content }: { content: AfriMarketContent }) {
   );
 }
 
+/** Texte sur une seule ligne avec « voir plus » (titres et descriptions ABC). */
+function ExpandableLine({ text, className }: { text: string; className?: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const textRef = useRef<HTMLParagraphElement | null>(null);
+
+  useEffect(() => {
+    const element = textRef.current;
+    if (!element || expanded) return;
+    setOverflowing(element.scrollWidth > element.clientWidth + 1 || text.includes('\n'));
+  }, [expanded, text]);
+
+  if (!text.trim()) return null;
+
+  return (
+    <div className="pointer-events-auto flex min-w-0 max-w-[94%] items-end gap-1" data-feed-control="true">
+      <p
+        ref={textRef}
+        className={cn(className, expanded ? 'max-h-40 overflow-y-auto whitespace-pre-line pr-1 scrollbar-hide' : 'truncate')}
+      >
+        {text}
+      </p>
+      {(overflowing || expanded) && (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            setExpanded((current) => !current);
+          }}
+          className="shrink-0 text-[11px] font-black text-white/85 underline-offset-2 hover:underline"
+        >
+          {expanded ? 'voir moins' : 'voir plus'}
+        </button>
+      )}
+    </div>
+  );
+}
+
 function FeedMedia({
   content,
+  videoRef,
   soundEnabled,
   isActive,
-  isPausedByUser
+  isPausedByUser,
+  playbackRate,
+  showProgress,
+  onEnded
 }: {
   content: AfriMarketContent;
+  videoRef: React.MutableRefObject<HTMLVideoElement | null>;
   soundEnabled: boolean;
   isActive: boolean;
   isPausedByUser: boolean;
+  playbackRate: number;
+  showProgress: boolean;
+  onEnded: () => void;
 }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null);
   const [videoDuration, setVideoDuration] = useState(0);
   const [videoProgress, setVideoProgress] = useState(0);
   const firstMedia = content.media[0];
@@ -146,7 +262,11 @@ function FeedMedia({
     return () => {
       video.pause();
     };
-  }, [isActive, isPausedByUser, isVideo, soundEnabled, firstMedia?.secureUrl, firstMedia?.mediaUrl]);
+  }, [isActive, isPausedByUser, isVideo, soundEnabled, firstMedia?.secureUrl, firstMedia?.mediaUrl, videoRef]);
+
+  useEffect(() => {
+    if (videoRef.current) videoRef.current.playbackRate = playbackRate;
+  }, [playbackRate, videoRef]);
 
   if (isVideo) {
     return (
@@ -157,31 +277,40 @@ function FeedMedia({
           className="h-full w-full object-cover"
           autoPlay={isActive && !isPausedByUser}
           muted={!soundEnabled || !isActive}
-          loop
           playsInline
           preload={isActive ? 'auto' : 'metadata'}
           controls={false}
-          onLoadedMetadata={syncVideoProgress}
+          onLoadedMetadata={(event) => {
+            event.currentTarget.playbackRate = playbackRate;
+            syncVideoProgress();
+          }}
           onDurationChange={syncVideoProgress}
           onTimeUpdate={syncVideoProgress}
+          onEnded={onEnded}
         />
-        <div className="absolute inset-x-4 bottom-[84px] z-30">
-          <input
-            type="range"
-            min="0"
-            max={videoDuration || 0}
-            step="0.01"
-            value={Math.min(videoProgress, videoDuration || videoProgress)}
-            onChange={seekVideo}
-            onClick={stopProgressControl}
-            onPointerDown={stopProgressControl}
-            onPointerMove={stopProgressControl}
-            onTouchStart={stopProgressControl}
-            className="abc-video-progress w-full"
-            aria-label="Progression vidéo"
-            style={{ '--abc-video-progress': `${progressPercent}%` } as React.CSSProperties}
-          />
-        </div>
+        {showProgress && (
+          <div className="absolute inset-x-4 bottom-[132px] z-30" data-feed-control="true">
+            <input
+              type="range"
+              min="0"
+              max={videoDuration || 0}
+              step="0.01"
+              value={Math.min(videoProgress, videoDuration || videoProgress)}
+              onChange={seekVideo}
+              onClick={stopProgressControl}
+              onPointerDown={stopProgressControl}
+              onPointerMove={stopProgressControl}
+              onTouchStart={stopProgressControl}
+              className="abc-video-progress w-full"
+              aria-label="Progression vidéo"
+              style={{ '--abc-video-progress': `${progressPercent}%` } as React.CSSProperties}
+            />
+            <div className="mt-1 flex justify-between text-[10px] font-bold text-white/75 drop-shadow">
+              <span>{formatPlaybackTime(videoProgress)}</span>
+              <span>{formatPlaybackTime(videoDuration)}</span>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -194,10 +323,49 @@ function FeedMedia({
     <div className={cn('flex h-full w-full items-center justify-center px-8 text-center', textFeedStyles[content.textStyle || 'emerald'] || textFeedStyles.emerald)}>
       <div className="max-w-[300px]">
         <p className="text-[10px] font-black uppercase tracking-[0.24em] opacity-55">ABC Texte</p>
-        <h2 className="mt-5 text-3xl font-black leading-tight">{content.title}</h2>
-        <p className="mt-4 text-base font-semibold leading-relaxed opacity-78">{content.description}</p>
+        {getVisibleTitle(content) && <h2 className="mt-5 text-2xl font-black leading-tight">{content.title}</h2>}
+        <p className="mt-4 whitespace-pre-line text-base font-semibold leading-relaxed opacity-90">{content.description}</p>
       </div>
     </div>
+  );
+}
+
+const formatPlaybackTime = (seconds: number) => {
+  const safe = Number.isFinite(seconds) ? Math.max(0, seconds) : 0;
+  return `${Math.floor(safe / 60)}:${String(Math.floor(safe % 60)).padStart(2, '0')}`;
+};
+
+function RailButton({
+  label,
+  count,
+  active = false,
+  onClick,
+  children
+}: {
+  label: string;
+  count?: string;
+  active?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+      className="group flex flex-col items-center gap-0.5"
+      aria-label={label}
+      title={label}
+    >
+      <span className={cn('drop-shadow-[0_2px_6px_rgba(0,0,0,0.7)] transition-all duration-300', active ? 'scale-110 text-[#15EA3E]' : 'text-white group-hover:text-[#15EA3E]')}>
+        {children}
+      </span>
+      {count !== undefined && (
+        <span className={cn('min-h-[12px] text-[10px] font-bold drop-shadow', active ? 'text-[#15EA3E]' : 'text-white/85')}>{count}</span>
+      )}
+    </button>
   );
 }
 
@@ -206,20 +374,27 @@ function FeedItem({
   linkedProduct,
   isOwnContent,
   isFollowed,
+  followPreference,
   isLiked,
   isFavorited,
   isActive,
   soundEnabled,
+  playbackRate,
   likeBurstActive,
   isChromeHidden,
   onBuy,
   onOpenProduct,
   onVillage,
   onFollow,
+  onFollowPreference,
   onLike,
   onComment,
   onShare,
   onFavorite,
+  onGift,
+  onChat,
+  onDelete,
+  onCyclePlaybackRate,
   onToggleSound,
   onToggleChrome,
   onVisible
@@ -229,39 +404,102 @@ function FeedItem({
   linkedProduct?: AfriMarketContent;
   isOwnContent: boolean;
   isFollowed: boolean;
+  followPreference?: FollowPreference;
   isLiked: boolean;
   isFavorited: boolean;
   isActive: boolean;
   soundEnabled: boolean;
+  playbackRate: number;
   likeBurstActive: boolean;
   isChromeHidden: boolean;
   onBuy: () => void;
   onOpenProduct: () => void;
   onVillage: () => void;
   onFollow: () => void;
+  onFollowPreference: (preference: FollowPreference) => void;
   onLike: () => void;
   onComment: () => void;
   onShare: () => void;
   onFavorite: () => void;
+  onGift: () => void;
+  onChat: () => void;
+  onDelete: () => void;
+  onCyclePlaybackRate: () => void;
   onToggleSound: () => void;
   onToggleChrome: () => void;
   onVisible: () => void;
 }) {
   const itemRef = useRef<HTMLElement | null>(null);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const clickTimerRef = useRef<number | null>(null);
+  const controlsTimerRef = useRef<number | null>(null);
+  const endCardTimerRef = useRef<number | null>(null);
   const [isPausedByUser, setIsPausedByUser] = useState(false);
+  const [controlsVisible, setControlsVisible] = useState(false);
+  const [showEndCard, setShowEndCard] = useState(false);
+  const [followMenuOpen, setFollowMenuOpen] = useState(false);
   const isVideo = content.media[0]?.resourceType === 'video';
   const hasLinkedProduct = Boolean(content.linkedProductId);
-  const productTitle = linkedProduct?.title || content.linkedProductTitle || 'Produit associe';
+  const productTitle = linkedProduct?.title || content.linkedProductTitle || 'Produit associé';
   const productPrice = getLinkedProductPrice(content, linkedProduct);
   const linkedActionLabel = getLinkedActionLabel(content, linkedProduct);
+  const visibleTitle = getVisibleTitle(content);
+  const username = `@${content.authorName.replace(/\s+/g, '')}`;
   const stopControlClick = (event: React.MouseEvent) => {
     event.stopPropagation();
+  };
+
+  const scheduleControlsHide = (paused: boolean) => {
+    if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    if (paused) return;
+    controlsTimerRef.current = window.setTimeout(() => setControlsVisible(false), 3200);
+  };
+
+  const revealControls = (paused = isPausedByUser) => {
+    setControlsVisible(true);
+    scheduleControlsHide(paused);
+  };
+
+  const togglePause = () => {
+    setIsPausedByUser((current) => {
+      const next = !current;
+      setControlsVisible(true);
+      scheduleControlsHide(next);
+      return next;
+    });
+  };
+
+  const stopVideo = () => {
+    const video = videoRef.current;
+    if (video) {
+      video.pause();
+      video.currentTime = 0;
+    }
+    setIsPausedByUser(true);
+    setControlsVisible(true);
+    scheduleControlsHide(true);
+  };
+
+  const handleEnded = () => {
+    // Écran de fin AfriZia + créateur, puis la vidéo reprend depuis le début.
+    setShowEndCard(true);
+    if (endCardTimerRef.current) window.clearTimeout(endCardTimerRef.current);
+    endCardTimerRef.current = window.setTimeout(() => {
+      setShowEndCard(false);
+      const video = videoRef.current;
+      if (!video) return;
+      video.currentTime = 0;
+      if (isActive && !isPausedByUser) void video.play().catch(() => undefined);
+    }, 2600);
   };
 
   const handleContentTap = (event: React.MouseEvent<HTMLElement>) => {
     const target = event.target as HTMLElement | null;
     if (target?.closest('a, button, input, textarea, select, [data-feed-control="true"]')) {
+      return;
+    }
+    if (followMenuOpen) {
+      setFollowMenuOpen(false);
       return;
     }
 
@@ -273,9 +511,7 @@ function FeedItem({
     }
 
     clickTimerRef.current = window.setTimeout(() => {
-      if (isVideo) {
-        setIsPausedByUser((current) => !current);
-      }
+      if (isVideo) togglePause();
       clickTimerRef.current = null;
     }, 240);
   };
@@ -302,13 +538,16 @@ function FeedItem({
   useEffect(() => {
     if (!isActive) {
       setIsPausedByUser(false);
+      setControlsVisible(false);
+      setShowEndCard(false);
+      setFollowMenuOpen(false);
     }
   }, [isActive, content.id]);
 
   useEffect(() => () => {
-    if (clickTimerRef.current) {
-      window.clearTimeout(clickTimerRef.current);
-    }
+    if (clickTimerRef.current) window.clearTimeout(clickTimerRef.current);
+    if (controlsTimerRef.current) window.clearTimeout(controlsTimerRef.current);
+    if (endCardTimerRef.current) window.clearTimeout(endCardTimerRef.current);
   }, []);
 
   return (
@@ -318,22 +557,63 @@ function FeedItem({
       className="relative flex h-full w-full snap-start items-center justify-center overflow-hidden bg-black"
     >
       <div className="absolute inset-0">
-        <FeedMedia content={content} soundEnabled={soundEnabled} isActive={isActive} isPausedByUser={isPausedByUser} />
-        {!isChromeHidden && <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-black/18 to-black" />}
+        <FeedMedia
+          content={content}
+          videoRef={videoRef}
+          soundEnabled={soundEnabled}
+          isActive={isActive}
+          isPausedByUser={isPausedByUser}
+          playbackRate={playbackRate}
+          showProgress={isVideo && controlsVisible && !isChromeHidden}
+          onEnded={handleEnded}
+        />
+        {!isChromeHidden && <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.38),transparent_20%,transparent_55%,rgba(0,0,0,0.82))]" />}
       </div>
 
-      {isPausedByUser && isVideo && (
+      {isPausedByUser && isVideo && !showEndCard && (
         <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-full border border-white/15 bg-black/45 text-[#15EA3E] backdrop-blur-md">
-            <AfriSellIcon name="play" size={26} />
+            <AfriZiaIcon name="play" size={26} />
           </div>
         </div>
       )}
 
+      {showEndCard && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm abc-end-card">
+          <img src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-20 w-20 object-contain" />
+          <img src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="mt-3 h-9 w-auto object-contain" />
+          <p className="mt-5 text-sm font-black text-white">{username}</p>
+          <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#15EA3E]">Créé sur AfriZia</p>
+        </div>
+      )}
+
+      {isVideo && controlsVisible && !isChromeHidden && !showEndCard && (
+        <div className="absolute inset-x-4 bottom-[86px] z-30 flex items-center justify-center gap-2" data-feed-control="true">
+          <button type="button" onClick={(event) => { stopControlClick(event); togglePause(); }} className="flex h-9 items-center gap-1.5 rounded-full bg-black/60 px-3 text-[10px] font-black text-white backdrop-blur" aria-label={isPausedByUser ? 'Lire' : 'Pause'}>
+            {isPausedByUser ? <Play size={14} /> : <Pause size={14} />}
+            {isPausedByUser ? 'Lire' : 'Pause'}
+          </button>
+          <button type="button" onClick={(event) => { stopControlClick(event); stopVideo(); }} className="flex h-9 items-center gap-1.5 rounded-full bg-black/60 px-3 text-[10px] font-black text-white backdrop-blur" aria-label="Arrêter">
+            <Square size={12} />
+            Arrêter
+          </button>
+          <button type="button" onClick={(event) => { stopControlClick(event); onCyclePlaybackRate(); revealControls(); }} className="flex h-9 items-center gap-1.5 rounded-full bg-black/60 px-3 text-[10px] font-black text-white backdrop-blur" aria-label="Vitesse de lecture">
+            <Gauge size={14} className="text-[#15EA3E]" />
+            {String(playbackRate).replace('.', ',')}×
+          </button>
+          {isOwnContent && (
+            <button type="button" onClick={(event) => { stopControlClick(event); onDelete(); }} className="flex h-9 items-center gap-1.5 rounded-full bg-red-500/75 px-3 text-[10px] font-black text-white backdrop-blur" aria-label="Supprimer">
+              <Trash2 size={13} />
+              Supprimer
+            </button>
+          )}
+        </div>
+      )}
+
       {!isChromeHidden && (
-      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-end px-5 pb-[102px] pt-5">
+      <div className={cn('pointer-events-none absolute inset-0 z-10 flex flex-col justify-end px-4 pt-5 transition-[padding] duration-200', isVideo && controlsVisible ? 'pb-[172px]' : 'pb-[96px]')}>
         {isVideo && (
-          <div className="pointer-events-auto absolute right-5 top-20">
+          <div className="pointer-events-auto absolute right-4 top-[4.6rem]">
             <button
               type="button"
               onClick={(event) => {
@@ -341,37 +621,84 @@ function FeedItem({
                 onToggleSound();
               }}
               className={cn(
-                'flex h-10 w-10 items-center justify-center rounded-full border backdrop-blur-md transition-colors',
+                'flex h-9 w-9 items-center justify-center rounded-full border backdrop-blur-md transition-colors',
                 soundEnabled
                   ? 'border-[#15EA3E]/40 bg-[#15EA3E]/15 text-[#15EA3E]'
                   : 'border-white/10 bg-black/45 text-white/70'
               )}
               aria-label={soundEnabled ? 'Couper le son' : 'Activer le son'}
             >
-              <AfriSellIcon name="signal" size={14} />
+              <AfriZiaIcon name="signal" size={14} />
             </button>
           </div>
         )}
 
-        <div className="mb-0 flex items-end justify-between gap-4">
-          <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <div className="pointer-events-auto flex items-center gap-2" data-feed-control="true">
-              <div className="min-w-0">
-                <Link
-                  to={`/u/${content.authorId}`}
-                  onClick={stopControlClick}
-                  className="block truncate text-xs font-black uppercase tracking-wider text-gray-200 active:text-[#15EA3E]"
-                >
-                  @{content.authorName.replace(/\s+/g, '')}
-                </Link>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">{formatMarketTime(content.createdAt)}</p>
-              </div>
+        <div className="mb-0 flex items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="pointer-events-auto relative flex min-w-0 items-center gap-2" data-feed-control="true">
+              <Link
+                to={`/u/${content.authorId}`}
+                onClick={stopControlClick}
+                className="min-w-0 truncate text-[13px] font-black text-white drop-shadow active:text-[#15EA3E]"
+              >
+                {username}
+              </Link>
+              {!isOwnContent && (
+                <div className="flex shrink-0 items-center overflow-hidden rounded-md border border-white/70 bg-black/25 backdrop-blur">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      stopControlClick(event);
+                      if (!isFollowed) onFollow();
+                      else setFollowMenuOpen((current) => !current);
+                    }}
+                    className={cn('px-2 py-0.5 text-[9.5px] font-black uppercase tracking-wide', isFollowed ? 'text-[#15EA3E]' : 'text-white')}
+                  >
+                    {isFollowed ? 'Suivi' : 'Suivre'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      stopControlClick(event);
+                      setFollowMenuOpen((current) => !current);
+                    }}
+                    className="border-l border-white/40 px-1 py-0.5 text-white"
+                    aria-label="Préférences de suivi"
+                  >
+                    <ChevronDown size={12} />
+                  </button>
+                </div>
+              )}
+              {followMenuOpen && (
+                <div className="absolute bottom-[calc(100%+6px)] left-0 z-40 w-48 overflow-hidden rounded-2xl border border-white/12 bg-[#0B0F0B]/96 p-1 shadow-[0_14px_34px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+                  <p className="px-3 pb-1 pt-2 text-[9px] font-black uppercase tracking-[0.16em] text-white/45">Voir de {username}</p>
+                  {(Object.keys(followPreferenceLabels) as FollowPreference[]).map((preference) => (
+                    <button
+                      key={preference}
+                      type="button"
+                      onClick={(event) => {
+                        stopControlClick(event);
+                        onFollowPreference(preference);
+                        setFollowMenuOpen(false);
+                      }}
+                      className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold text-white active:bg-white/10"
+                    >
+                      {followPreferenceLabels[preference]}
+                      {(followPreference || (isFollowed ? 'all' : '')) === preference && <Check size={14} className="text-[#15EA3E]" />}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <h2 className="mt-1.5 line-clamp-2 text-lg font-black leading-tight text-white">{content.title}</h2>
-            <p className="line-clamp-2 max-w-[94%] text-sm font-medium leading-snug text-[#e0e0e0]">{content.description}</p>
+            <p className="flex items-center gap-1.5 text-[10px] font-bold text-white/60 drop-shadow">
+              {formatMarketTime(content.createdAt)}
+              <span className="inline-flex items-center gap-0.5"><Eye size={11} /> {formatCount(content.viewsCount)} vues</span>
+            </p>
+            {visibleTitle && <ExpandableLine text={visibleTitle} className="text-[13px] font-bold leading-snug text-white drop-shadow" />}
+            <ExpandableLine text={content.description} className="text-[12px] font-medium leading-snug text-white/86 drop-shadow" />
             {hasLinkedProduct && (
               <div className="pointer-events-auto mt-1 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-black uppercase tracking-wide text-[#15EA3E]">
+                <span className="max-w-full truncate text-[11px] font-black uppercase tracking-wide text-[#15EA3E]">
                   {productTitle}
                 </span>
                 {productPrice ? (
@@ -397,7 +724,7 @@ function FeedItem({
                   }}
                   className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[9px] font-black uppercase tracking-wider text-white active:scale-95"
                 >
-                  Details
+                  Détails
                 </button>
                 <button
                   type="button"
@@ -413,8 +740,8 @@ function FeedItem({
             )}
           </div>
 
-          <div className="pointer-events-auto flex flex-col items-center gap-5">
-            <div className="relative" data-feed-control="true">
+          <div className="pointer-events-auto flex flex-col items-center gap-3.5">
+            <div className="relative mb-1" data-feed-control="true">
               <Link
                 to={`/u/${content.authorId}`}
                 onClick={stopControlClick}
@@ -428,86 +755,46 @@ function FeedItem({
                   type="button"
                   onClick={(event) => {
                     stopControlClick(event);
-                    onFollow();
+                    if (!isFollowed) onFollow();
                   }}
-                  disabled={isFollowed}
                   className={cn(
-                    'absolute -bottom-1 -right-1 flex h-[18px] w-[18px] items-center justify-center rounded-full border text-[11px] font-black leading-none shadow-[0_0_10px_rgba(0,0,0,0.42)] transition-transform active:scale-90',
-                    isFollowed
-                      ? 'border-[#15EA3E]/70 bg-[#15EA3E] text-black'
-                      : 'border-black/60 bg-white text-black'
+                    'absolute -bottom-2 left-1/2 flex h-[20px] w-[20px] -translate-x-1/2 items-center justify-center rounded-full text-[13px] font-black leading-none shadow-[0_0_10px_rgba(0,0,0,0.42)] transition-transform active:scale-90',
+                    isFollowed ? 'bg-white text-[#0a9a2c]' : 'bg-[#15EA3E] text-black'
                   )}
-                  aria-label={isFollowed ? 'Utilisateur suivi' : 'Suivre cet utilisateur'}
-                  title={isFollowed ? 'Utilisateur suivi' : 'Suivre'}
+                  aria-label={isFollowed ? 'Abonné' : 'S’abonner'}
+                  title={isFollowed ? 'Abonné' : 'S’abonner'}
                 >
-                  +
+                  {isFollowed ? <Check size={12} /> : '+'}
                 </button>
               )}
             </div>
-            <button
-              type="button"
-              onClick={(event) => {
-                stopControlClick(event);
-                onLike();
-              }}
-              className="group flex flex-col items-center gap-1"
+            <RailButton label="J’aime" count={formatCount(content.likesCount)} active={isLiked} onClick={onLike}>
+              <AfriZiaIcon name="heart" size={27} className={isLiked ? 'drop-shadow-[0_0_12px_rgba(21,234,62,0.72)]' : ''} />
+            </RailButton>
+            <RailButton label="Commentaires" count={formatCount(content.commentsCount)} onClick={onComment}>
+              <AfriZiaIcon name="comment" size={26} />
+            </RailButton>
+            <RailButton
+              label={content.linkedProductId ? 'Ajouter au panier' : 'Favoris'}
+              count={content.linkedProductId ? 'Panier' : formatCount(content.favoritesCount)}
+              active={isFavorited}
+              onClick={onFavorite}
             >
-              <AfriSellIcon
-                name="heart"
-                size={25}
-                className={cn(
-                  'transition-all duration-300',
-                  isLiked ? 'scale-110 text-[#15EA3E] drop-shadow-[0_0_12px_rgba(21,234,62,0.72)]' : 'text-gray-400 group-hover:text-[#15EA3E]'
-                )}
-              />
-              <span className={cn('text-[10px] font-mono', isLiked ? 'text-[#15EA3E]' : 'text-gray-400')}>
-                {content.likesCount || 0}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                stopControlClick(event);
-                onComment();
-              }}
-              className="group flex flex-col items-center gap-1"
-            >
-              <AfriSellIcon name="comment" size={25} className="text-gray-400 transition-colors group-hover:text-white" />
-              <span className="text-[10px] font-mono text-gray-400">{content.commentsCount || 0}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                stopControlClick(event);
-                onShare();
-              }}
-              className="group flex flex-col items-center gap-1"
-            >
-              <AfriSellIcon name="share" size={25} className="text-gray-400 transition-colors group-hover:text-white" />
-              <span className="text-[10px] font-mono text-gray-400">{content.sharesCount || 0}</span>
-            </button>
-            <button
-              type="button"
-              onClick={(event) => {
-                stopControlClick(event);
-                onFavorite();
-              }}
-              className="group flex flex-col items-center gap-1"
-              aria-label={content.linkedProductId ? 'Ajouter au panier' : 'Ajouter aux favoris'}
-              title={content.linkedProductId ? 'Ajouter au panier' : 'Favori'}
-            >
-              <AfriSellIcon
-                name={content.linkedProductId ? 'cart' : 'star'}
-                size={25}
-                className={cn(
-                  'transition-all duration-300',
-                  isFavorited ? 'scale-110 text-[#15EA3E] drop-shadow-[0_0_12px_rgba(21,234,62,0.72)]' : 'text-gray-400 group-hover:text-white'
-                )}
-              />
-              <span className={cn('text-[10px] font-mono', isFavorited ? 'text-[#15EA3E]' : 'text-gray-400')}>
-                {content.linkedProductId ? 'Panier' : 'Favori'}
-              </span>
-            </button>
+              <AfriZiaIcon name={content.linkedProductId ? 'cart' : 'star'} size={26} />
+            </RailButton>
+            <RailButton label="Partager" count={formatCount(content.sharesCount)} onClick={onShare}>
+              <AfriZiaIcon name="share" size={25} />
+            </RailButton>
+            {!isOwnContent && (
+              <>
+                <RailButton label="Envoyer un cadeau" onClick={onGift}>
+                  <Gift size={24} strokeWidth={2} />
+                </RailButton>
+                <RailButton label={`Discuter avec ${content.authorName}`} onClick={onChat}>
+                  <MessageCircle size={24} strokeWidth={2} />
+                </RailButton>
+              </>
+            )}
           </div>
         </div>
 
@@ -520,7 +807,7 @@ function FeedItem({
           <div className="abc-like-ring absolute left-1/2 top-1/2 h-72 w-72 rounded-full border-2 border-[#15EA3E]/70" />
           <div className="abc-like-ring absolute left-1/2 top-1/2 h-48 w-48 rounded-full border border-[#15EA3E]/70 [animation-delay:90ms]" />
           <div className="abc-like-pop absolute left-1/2 top-1/2 flex h-24 w-24 items-center justify-center rounded-full bg-[#15EA3E] text-black shadow-[0_0_46px_rgba(21,234,62,0.88)]">
-            <AfriSellIcon name="heart" size={42} />
+            <AfriZiaIcon name="heart" size={42} />
           </div>
           {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
             <span
@@ -535,168 +822,138 @@ function FeedItem({
   );
 }
 
-function PublishPanel({
-  open,
+type ShareAction = {
+  id: string;
+  label: string;
+  icon: React.ReactNode;
+  danger?: boolean;
+  onClick: () => void;
+};
+
+/** Bouton Envoyer/Partager : plateformes + toutes les actions sur la vidéo. */
+function ShareActionsSheet({
+  content,
+  isOwnContent,
+  playbackRate,
   onClose,
-  onPublished,
-  canAssociateProduct,
-  marketProducts
+  onSystemShare,
+  onCopyLink,
+  onSendToChat,
+  onNotInterested,
+  onCyclePlaybackRate,
+  onAddToStory,
+  onDelete
 }: {
-  open: boolean;
+  content: AfriMarketContent | null;
+  isOwnContent: boolean;
+  playbackRate: number;
   onClose: () => void;
-  onPublished: () => void;
-  canAssociateProduct: boolean;
-  marketProducts: AfriMarketContent[];
+  onSystemShare: () => void;
+  onCopyLink: () => void;
+  onSendToChat: () => void;
+  onNotInterested: () => void;
+  onCyclePlaybackRate: () => void;
+  onAddToStory: () => void;
+  onDelete: () => void;
 }) {
-  const { publishContent } = useAfriMarket();
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [files, setFiles] = useState<File[]>([]);
-  const [linkedProductId, setLinkedProductId] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const availableProducts = useMemo(() => marketProducts, [marketProducts]);
-  const hasLinkedProduct = Boolean(linkedProductId);
+  const [showStats, setShowStats] = useState(false);
 
-  const fileLabel = useMemo(() => {
-    if (!files.length) return 'Vidéo ou photos';
-    const hasVideo = files.some((file) => file.type.startsWith('video/'));
-    if (hasVideo) return files[0]?.name || '1 vidéo';
-    return `${files.length} photo${files.length > 1 ? 's' : ''}`;
-  }, [files]);
+  useEffect(() => {
+    setShowStats(false);
+  }, [content?.id]);
 
-  if (!open) return null;
+  if (!content) return null;
 
-  const handleFiles = (event: ChangeEvent<HTMLInputElement>) => {
-    const nextFiles = Array.from(event.target.files || []);
-    setFiles(nextFiles);
-    setError('');
+  const shareUrl = `${window.location.origin}/feed?post=${content.id}`;
+  const shareText = `${getContentDisplayTitle(content)} - AfriZia`;
+  const encodedUrl = encodeURIComponent(shareUrl);
+  const encodedText = encodeURIComponent(shareText);
+  const mediaUrl = content.media[0]?.secureUrl || content.media[0]?.mediaUrl || content.coverURL;
+  const openExternal = (url: string) => {
+    window.open(url, '_blank', 'noopener,noreferrer');
+    onClose();
   };
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setSubmitting(true);
-    setError('');
+  const platforms = [
+    { id: 'zikchat', label: 'ZikChat', icon: <Send size={20} />, tone: 'bg-[#15EA3E] text-black', onClick: onSendToChat },
+    { id: 'whatsapp', label: 'WhatsApp', icon: <MessageCircle size={20} />, tone: 'bg-[#25D366] text-white', onClick: () => openExternal(`https://wa.me/?text=${encodedText}%20${encodedUrl}`) },
+    { id: 'facebook', label: 'Facebook', icon: <span className="text-lg font-black">f</span>, tone: 'bg-[#1877F2] text-white', onClick: () => openExternal(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`) },
+    { id: 'telegram', label: 'Telegram', icon: <Send size={19} />, tone: 'bg-[#229ED9] text-white', onClick: () => openExternal(`https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`) },
+    { id: 'link', label: 'Copier le lien', icon: <Link2 size={20} />, tone: 'bg-white/12 text-white', onClick: onCopyLink },
+    { id: 'more', label: 'Plus', icon: <Share2 size={19} />, tone: 'bg-white/12 text-white', onClick: onSystemShare }
+  ];
 
-    try {
-      await publishContent({
-        title,
-        description,
-        category: 'Partage',
-        files,
-        isSellable: hasLinkedProduct,
-        linkedProductId
-      });
-      setTitle('');
-      setDescription('');
-      setFiles([]);
-      setLinkedProductId('');
-      onPublished();
-      onClose();
-    } catch (publishError) {
-      setError(publishError instanceof Error ? publishError.message : 'Publication impossible pour le moment.');
-    } finally {
-      setSubmitting(false);
-    }
-  };
+  const actions: ShareAction[] = [
+    { id: 'report', label: 'Signaler', icon: <Flag size={19} />, onClick: () => showComingSoon('Signaler une publication') },
+    { id: 'pin', label: 'Épingler', icon: <Pin size={19} />, onClick: () => showComingSoon('Épingler une vidéo') },
+    { id: 'not-interested', label: 'Pas intéressé', icon: <EyeOff size={19} />, onClick: onNotInterested },
+    { id: 'stats', label: 'Données analytiques', icon: <ChartColumn size={19} />, onClick: () => setShowStats((current) => !current) },
+    { id: 'story', label: 'Ajouter à la Story', icon: <CirclePlus size={19} />, onClick: onAddToStory },
+    { id: 'speed', label: `Vitesse ${String(playbackRate).replace('.', ',')}×`, icon: <Gauge size={19} />, onClick: onCyclePlaybackRate },
+    { id: 'duo', label: 'Duo', icon: <Users size={19} />, onClick: () => showComingSoon('Le Duo') },
+    { id: 'collage', label: 'Collage', icon: <LayoutGrid size={19} />, onClick: () => showComingSoon('Le Collage') },
+    { id: 'edit', label: 'Modifier', icon: <Pencil size={19} />, onClick: () => showComingSoon('La modification d’une publication') },
+    { id: 'ads', label: 'Paramètres publicitaires', icon: <Megaphone size={19} />, onClick: () => showComingSoon('Les paramètres publicitaires') },
+    { id: 'privacy', label: 'Confidentialité', icon: <Lock size={19} />, onClick: () => showComingSoon('Les paramètres de confidentialité') },
+    {
+      id: 'download',
+      label: 'Télécharger',
+      icon: <Download size={19} />,
+      onClick: () => {
+        if (!mediaUrl) {
+          showFlash('Aucun média à télécharger pour cette publication.', 'error');
+          return;
+        }
+        window.open(getDownloadUrl(mediaUrl), '_blank', 'noopener,noreferrer');
+        showFlash('Téléchargement lancé.', 'success');
+      }
+    },
+    ...(isOwnContent ? [{ id: 'delete', label: 'Supprimer', icon: <Trash2 size={19} />, danger: true, onClick: onDelete }] : [])
+  ];
 
   return (
-    <div className="absolute inset-0 z-50 flex items-end bg-black/78 backdrop-blur-md">
-      <form onSubmit={submit} className="max-h-[88%] w-full overflow-y-auto rounded-t-[2rem] border-t border-gray-800 bg-black p-5 pb-8">
-        <div className="mb-5 flex items-center justify-between">
-          <div>
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ABC</p>
-            <h2 className="mt-1 text-lg font-black text-white">Nouvelle publication</h2>
-          </div>
-          <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-800 text-gray-500">
-            <AfriSellIcon name="close" size={19} />
+    <div className="absolute inset-0 z-[60] flex items-end bg-black/55 backdrop-blur-[2px]" onClick={onClose}>
+      <section className="max-h-[82%] w-full overflow-y-auto rounded-t-[1.8rem] border-t border-white/10 bg-[#0B0F0B] px-4 pb-8 pt-3 scrollbar-hide" onClick={(event) => event.stopPropagation()}>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-white/20" />
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-black text-white">Envoyer à</h2>
+          <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-full text-white/55" aria-label="Fermer">
+            <X size={17} />
           </button>
         </div>
-
-        {error && (
-          <div className="mb-4 rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-semibold text-red-200">
-            {error}
+        <div className="scrollbar-hide mt-3 flex gap-4 overflow-x-auto pb-1">
+          {platforms.map((platform) => (
+            <button key={platform.id} type="button" onClick={platform.onClick} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
+              <span className={cn('flex h-12 w-12 items-center justify-center rounded-full', platform.tone)}>{platform.icon}</span>
+              <span className="w-full truncate text-center text-[10px] font-semibold text-white/75">{platform.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className="mt-4 grid grid-cols-4 gap-x-2 gap-y-4 border-t border-white/[0.07] pt-4">
+          {actions.map((action) => (
+            <button key={action.id} type="button" onClick={action.onClick} className="flex flex-col items-center gap-1.5 text-center">
+              <span className={cn('flex h-12 w-12 items-center justify-center rounded-2xl', action.danger ? 'bg-red-500/15 text-red-300' : 'bg-white/[0.07] text-white')}>{action.icon}</span>
+              <span className={cn('line-clamp-2 text-[10px] font-semibold leading-tight', action.danger ? 'text-red-300' : 'text-white/75')}>{action.label}</span>
+            </button>
+          ))}
+        </div>
+        {showStats && (
+          <div className="mt-4 grid grid-cols-5 gap-1.5 rounded-2xl border border-[#15EA3E]/20 bg-[#15EA3E]/[0.06] p-3 text-center">
+            {[
+              ['Vues', content.viewsCount],
+              ['J’aime', content.likesCount],
+              ['Comment.', content.commentsCount],
+              ['Partages', content.sharesCount],
+              ['Favoris', content.favoritesCount]
+            ].map(([label, value]) => (
+              <div key={String(label)}>
+                <p className="text-sm font-black text-white">{formatCount(Number(value || 0))}</p>
+                <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-wide text-white/45">{label}</p>
+              </div>
+            ))}
           </div>
         )}
-
-        <div className="rounded-2xl border border-[#15EA3E]/25 bg-[#15EA3E]/10 p-3">
-          <div className="flex items-center gap-2 text-[#15EA3E]">
-            <AfriSellIcon name="video" size={18} />
-            <span className="text-xs font-black uppercase tracking-wider">Contenu ABC</span>
-          </div>
-          <p className="mt-2 text-[11px] font-semibold leading-relaxed text-white/60">
-            Publie comme sur un feed vidéo. Le bouton Acheter apparaît seulement si tu associes un produit Market existant.
-          </p>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          <input
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-            placeholder="Titre"
-            className="h-12 w-full rounded-2xl border border-gray-800 bg-[#050505] px-4 text-sm font-semibold text-white outline-none focus:border-[#15EA3E]/50"
-          />
-          <textarea
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Description"
-            rows={4}
-            className="w-full resize-none rounded-2xl border border-gray-800 bg-[#050505] px-4 py-3 text-sm font-semibold text-white outline-none focus:border-[#15EA3E]/50"
-          />
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            onChange={handleFiles}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="flex h-14 w-full items-center justify-between rounded-2xl border border-dashed border-gray-700 bg-[#050505] px-4 text-left text-sm font-black text-white"
-          >
-            <span>{fileLabel}</span>
-            <AfriSellIcon name="clip" size={18} className="text-[#15EA3E]" />
-          </button>
-
-          {canAssociateProduct ? (
-            <div className="rounded-2xl border border-gray-800 bg-[#050505] p-3">
-              <label className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Associer à un produit Market</label>
-              <select
-                value={linkedProductId}
-                onChange={(event) => setLinkedProductId(event.target.value)}
-                className="mt-3 h-12 w-full rounded-2xl border border-gray-800 bg-black px-4 text-sm font-semibold text-white outline-none focus:border-[#15EA3E]/50"
-              >
-                <option value="">Aucun produit associe</option>
-                {availableProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.title} - {formatMarketPrice(product.villagePrice || product.price, product.currency)}
-                  </option>
-                ))}
-              </select>
-              {!availableProducts.length && (
-                <p className="mt-2 text-[10px] font-semibold leading-relaxed text-gray-500">
-                  Aucun produit Market disponible pour l'instant. Crée d'abord un produit dans Market, puis associe-le à ta vidéo ABC.
-                </p>
-              )}
-            </div>
-          ) : (
-            <div className="rounded-2xl border border-gray-800 bg-[#050505] p-3 text-[11px] font-semibold leading-relaxed text-gray-500">
-              L’association à un produit est réservée aux comptes business Market. Active un compte E-commerce dans Profil &gt; Business account.
-            </div>
-          )}
-        </div>
-
-        <button
-          type="submit"
-          disabled={submitting}
-          className="mt-5 h-13 w-full rounded-2xl bg-[#15EA3E] py-4 text-xs font-black uppercase tracking-widest text-black disabled:bg-gray-800 disabled:text-gray-500"
-        >
-          {submitting ? 'Publication...' : 'Publier'}
-        </button>
-      </form>
+      </section>
     </div>
   );
 }
@@ -746,7 +1003,7 @@ function CommentPanel({
             <h2 className="mt-1 truncate text-sm font-black text-white">{content.title}</h2>
           </div>
           <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-800 text-gray-500">
-            <AfriSellIcon name="close" size={19} />
+            <AfriZiaIcon name="close" size={19} />
           </button>
         </div>
 
@@ -767,7 +1024,7 @@ function CommentPanel({
             </div>
           ) : (
             <div className="flex min-h-[190px] flex-col items-center justify-center text-center">
-              <AfriSellIcon name="comment" size={30} className="text-gray-700" />
+              <AfriZiaIcon name="comment" size={30} className="text-gray-700" />
               <p className="mt-3 text-sm font-black text-white">Aucun commentaire</p>
               <p className="mt-1 text-xs text-gray-500">Sois le premier à reagir.</p>
             </div>
@@ -788,7 +1045,7 @@ function CommentPanel({
             className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black disabled:bg-gray-800 disabled:text-gray-500"
             aria-label="Envoyer le commentaire"
           >
-            <AfriSellIcon name="send" size={18} />
+            <AfriZiaIcon name="send" size={18} />
           </button>
         </form>
       </section>
@@ -829,7 +1086,7 @@ function QuickPanelSheet({
             <h2 className="mt-1 text-lg font-black text-white">{title}</h2>
           </div>
           <button type="button" onClick={onClose} className="flex h-10 w-10 items-center justify-center rounded-xl border border-gray-800 text-gray-500">
-            <AfriSellIcon name="close" size={19} />
+            <AfriZiaIcon name="close" size={19} />
           </button>
         </div>
 
@@ -864,7 +1121,7 @@ function QuickPanelSheet({
             </div>
           ) : (
             <div className="flex min-h-[170px] flex-col items-center justify-center text-center">
-              <AfriSellIcon name="market" size={30} className="text-gray-700" />
+              <AfriZiaIcon name="market" size={30} className="text-gray-700" />
               <p className="mt-3 text-sm font-black text-white">Panier vide</p>
               <p className="mt-1 text-xs leading-relaxed text-gray-500">Like une vidéo ou publication vendable pour l'ajouter automatiquement.</p>
             </div>
@@ -873,7 +1130,7 @@ function QuickPanelSheet({
 
         {panel === 'orders' && (
           <div className="flex min-h-[170px] flex-col items-center justify-center text-center">
-            <AfriSellIcon name="check" size={30} className="text-gray-700" />
+            <AfriZiaIcon name="check" size={30} className="text-gray-700" />
             <p className="mt-3 text-sm font-black text-white">Aucune commande</p>
             <p className="mt-1 text-xs leading-relaxed text-gray-500">Les commandes confirmees depuis AfriSpay seront listees ici.</p>
           </div>
@@ -881,7 +1138,7 @@ function QuickPanelSheet({
 
         {panel === 'following' && (
           <div className="flex min-h-[170px] flex-col items-center justify-center text-center">
-            <AfriSellIcon name="profile" size={30} className="text-gray-700" />
+            <AfriZiaIcon name="profile" size={30} className="text-gray-700" />
             <p className="mt-3 text-sm font-black text-white">{followedCount ? 'Profils suivis' : 'Aucun suivi'}</p>
             <p className="mt-1 text-xs leading-relaxed text-gray-500">
               {followedCount ? 'Tes médias suivis sont bien gardés.' : 'Appuie sur Suivre dans ABC pour garder un créateur ou vendeur.'}
@@ -910,13 +1167,19 @@ export default function VideoFeed() {
     toggleLike,
     watchComments,
     addComment,
-    recordShare
+    recordShare,
+    recordView,
+    recordFavorite,
+    deleteContent
   } = useAfriMarket();
   const openCheckout = useAppStore((state) => state.openCheckout);
   const addToCart = useAppStore((state) => state.addToCart);
   const removeFromCart = useAppStore((state) => state.removeFromCart);
   const cart = useAppStore((state) => state.cart);
-  const [isPublishing, setIsPublishing] = useState(false);
+  const [shareContent, setShareContent] = useState<AfriMarketContent | null>(null);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [followPreferences, setFollowPreferences] = useState<Record<string, FollowPreference>>(() => readJsonStore(FOLLOW_PREFS_KEY, {}));
+  const [hiddenContentIds, setHiddenContentIds] = useState<Record<string, boolean>>(() => readJsonStore(HIDDEN_CONTENT_KEY, {}));
   const [commentContent, setCommentContent] = useState<AfriMarketContent | null>(null);
   const [isSoundEnabled, setIsSoundEnabled] = useState(() => (
     window.localStorage.getItem(ABC_SOUND_PREF_KEY) === '1'
@@ -946,11 +1209,12 @@ export default function VideoFeed() {
     () => Object.fromEntries(marketProducts.map((product) => [product.id, product])),
     [marketProducts]
   );
-  const isPlaybackBlocked = Boolean(isPublishing || commentContent || quickPanel);
+  const isPlaybackBlocked = Boolean(commentContent || quickPanel);
   const postIdFromUrl = new URLSearchParams(location.search).get('post') || '';
 
   const filteredContents = useMemo(() => {
     const nextContents = abcContents.filter((content) => {
+      if (hiddenContentIds[content.id] && content.id !== postIdFromUrl) return false;
       if (feedFilter === 'live') return Boolean(content.isLive || content.liveStatus === 'live');
       if (feedFilter === 'paid') return Boolean(content.linkedProductId);
       if (feedFilter === 'following' || feedFilter === 'friends') {
@@ -966,7 +1230,7 @@ export default function VideoFeed() {
     const sharedPost = nextContents.find((content) => content.id === postIdFromUrl);
     if (!sharedPost) return nextContents;
     return [sharedPost, ...nextContents.filter((content) => content.id !== postIdFromUrl)];
-  }, [abcContents, feedFilter, followedAuthors, mutualAuthors, postIdFromUrl]);
+  }, [abcContents, feedFilter, followedAuthors, hiddenContentIds, mutualAuthors, postIdFromUrl]);
 
   const searchResults = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -1032,11 +1296,22 @@ export default function VideoFeed() {
     const wantsPublish = new URLSearchParams(location.search).get('publish') === '1';
     if (!wantsPublish) return;
     if (!user) {
-      navigate('/login', { replace: true, state: { next: '/feed?publish=1' } });
+      navigate('/login', { replace: true, state: { next: '/create?intent=media' } });
       return;
     }
-    setIsPublishing(true);
+    // Publication unique via AfriStudio (caméra, galerie, aperçu, envoi en arrière-plan).
+    navigate('/create?intent=media', { replace: true });
   }, [location.search, navigate, user]);
+
+  useEffect(() => {
+    if (!activeContentId) return undefined;
+    const content = abcContents.find((item) => item.id === activeContentId);
+    if (!content) return undefined;
+    // Une vue est comptée après 2 secondes de visionnage.
+    const timer = window.setTimeout(() => void recordView(content), 2000);
+    return () => window.clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeContentId]);
 
   useEffect(() => {
     window.localStorage.setItem(ABC_SOUND_PREF_KEY, isSoundEnabled ? '1' : '0');
@@ -1070,24 +1345,103 @@ export default function VideoFeed() {
     ));
   }, [filteredContents]);
 
+  const getShareUrl = (content: AfriMarketContent) => `${window.location.origin}/feed?post=${content.id}`;
+
   const handleShare = async (content: AfriMarketContent) => {
-    const shareUrl = `${window.location.origin}/feed?post=${content.id}`;
-    const shareText = `${content.title} - AfriSell`;
+    const shareUrl = getShareUrl(content);
+    const displayTitle = getContentDisplayTitle(content);
+    const shareText = `${displayTitle} - AfriZia`;
 
     try {
       if (navigator.share) {
         await navigator.share({
-          title: content.title,
+          title: displayTitle,
           text: shareText,
           url: shareUrl
         });
       } else if (navigator.clipboard) {
         await navigator.clipboard.writeText(shareUrl);
+        showFlash('Lien copié.', 'success');
       }
 
+      setShareContent(null);
       await recordShare(content);
     } catch (shareError) {
       console.error('Partage ABC impossible:', shareError);
+    }
+  };
+
+  const copyShareLink = async (content: AfriMarketContent) => {
+    try {
+      await navigator.clipboard.writeText(getShareUrl(content));
+      showFlash('Lien copié.', 'success');
+      setShareContent(null);
+      void recordShare(content).catch(() => undefined);
+    } catch {
+      showFlash('Copie impossible sur cet appareil.', 'error');
+    }
+  };
+
+  const sendToZikChat = async (content: AfriMarketContent) => {
+    try {
+      await navigator.clipboard?.writeText(getShareUrl(content));
+    } catch {
+      // La copie peut être refusée : on ouvre quand même ZikChat.
+    }
+    setShareContent(null);
+    void recordShare(content).catch(() => undefined);
+    showFlash('Lien copié : colle-le dans la discussion de ton choix.', 'success');
+    navigate('/chat');
+  };
+
+  const cyclePlaybackRate = () => {
+    setPlaybackRate((current) => {
+      const next = PLAYBACK_RATES[(PLAYBACK_RATES.indexOf(current) + 1) % PLAYBACK_RATES.length] || 1;
+      showFlash(`Vitesse de lecture : ${String(next).replace('.', ',')}×`, 'info');
+      return next;
+    });
+  };
+
+  const markNotInterested = (content: AfriMarketContent) => {
+    setHiddenContentIds((current) => {
+      const next = { ...current, [content.id]: true };
+      window.localStorage.setItem(HIDDEN_CONTENT_KEY, JSON.stringify(next));
+      return next;
+    });
+    setShareContent(null);
+    showFlash('Compris : tu verras moins de contenus de ce type.', 'success');
+  };
+
+  const setFollowPreference = (content: AfriMarketContent, preference: FollowPreference) => {
+    if (!user) {
+      navigate('/login', { state: { next: `/feed?post=${content.id}` } });
+      return;
+    }
+    if (!followedAuthors[content.authorId]) void followAuthor(content);
+    setFollowPreferences((current) => {
+      const next = { ...current, [content.authorId]: preference };
+      window.localStorage.setItem(FOLLOW_PREFS_KEY, JSON.stringify(next));
+      return next;
+    });
+    showFlash(`${content.authorName} : ${followPreferenceLabels[preference]}.`, 'success');
+  };
+
+  const openCreatorChat = (content: AfriMarketContent) => {
+    if (!user) {
+      navigate('/login', { state: { next: `/feed?post=${content.id}` } });
+      return;
+    }
+    navigate(`/chat?contact=${encodeURIComponent(content.authorId)}&name=${encodeURIComponent(content.authorName)}&status=${encodeURIComponent('Créateur ZikTok')}&avatar=${encodeURIComponent(content.authorAvatar || '')}`);
+  };
+
+  const removeContent = async (content: AfriMarketContent) => {
+    if (!window.confirm('Supprimer définitivement cette publication ?')) return;
+    try {
+      await deleteContent(content);
+      setShareContent(null);
+      showFlash('Publication supprimée.', 'success');
+    } catch (deleteError) {
+      showFlash(toFrenchPublishError(deleteError, 'Suppression impossible pour le moment.'), 'error');
     }
   };
 
@@ -1144,6 +1498,7 @@ export default function VideoFeed() {
       return;
     }
 
+    const willBeFavorite = !favoriteContentIds[content.id];
     setFavoriteContentIds((current) => {
       const next = {
         ...current,
@@ -1153,14 +1508,15 @@ export default function VideoFeed() {
       window.localStorage.setItem(getFavoriteStorageKey(user.uid), JSON.stringify(next));
       return next;
     });
+    void recordFavorite(content, willBeFavorite);
     setFeedStatus(favoriteContentIds[content.id] ? 'Publication retirée des favoris.' : 'Publication ajoutée aux favoris.');
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-black">
+    <div className="abc-feed-surface relative h-full w-full overflow-hidden bg-black">
       {!isFeedChromeHidden && (
       <div className="pointer-events-auto absolute inset-x-0 top-0 z-30 px-3 pt-5">
-          <div className="flex items-center justify-between gap-1 rounded-2xl border border-white/10 bg-black/76 p-1.5 shadow-[0_10px_24px_rgba(0,0,0,0.3)] backdrop-blur-md">
+          <div className="flex items-center justify-between gap-1 bg-transparent p-1">
             {[
               { id: 'live' as FeedFilter, label: 'Live' },
               { id: 'for-you' as FeedFilter, label: 'Pour moi' },
@@ -1173,10 +1529,10 @@ export default function VideoFeed() {
                 type="button"
                 onClick={() => setFeedFilter(item.id)}
                 className={cn(
-                  'h-8 min-w-0 shrink rounded-xl px-2 text-[9px] font-black transition-colors',
+                  'relative h-8 min-w-0 shrink px-2 text-[12px] font-black drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-colors',
                   feedFilter === item.id
-                    ? 'bg-[#15EA3E] text-black'
-                    : 'text-white/62'
+                    ? 'text-white after:absolute after:bottom-0.5 after:left-1/2 after:h-[3px] after:w-5 after:-translate-x-1/2 after:rounded-full after:bg-[#15EA3E]'
+                    : 'text-white/70'
                 )}
               >
                 {item.label}
@@ -1185,10 +1541,10 @@ export default function VideoFeed() {
           <button
             type="button"
             onClick={() => setIsSearchOpen(true)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#15EA3E] transition-colors active:bg-white/10"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-colors active:bg-white/10"
             aria-label="Rechercher dans ABC"
           >
-            <AfriSellIcon name="search" size={16} />
+            <AfriZiaIcon name="search" size={16} />
           </button>
           <button
             type="button"
@@ -1197,12 +1553,12 @@ export default function VideoFeed() {
                 navigate('/login', { state: { next: '/feed' } });
                 return;
               }
-              setFeedStatus('Aucune nouvelle notification pour le moment.');
+              navigate('/notifications');
             }}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[#15EA3E] transition-colors active:bg-white/10"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] transition-colors active:bg-white/10"
             aria-label="Notifications"
           >
-            <AfriSellIcon name="notifications" size={17} />
+            <AfriZiaIcon name="notifications" size={17} />
           </button>
           </div>
       </div>
@@ -1222,7 +1578,7 @@ export default function VideoFeed() {
             className="rounded-[1.35rem] border border-[#15EA3E]/24 bg-[#050705] p-3 shadow-[0_18px_42px_rgba(0,0,0,0.48)]"
           >
             <div className="flex items-center gap-2">
-              <AfriSellIcon name="search" size={17} className="text-[#15EA3E]" />
+              <AfriZiaIcon name="search" size={17} className="text-[#15EA3E]" />
               <input
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -1239,7 +1595,7 @@ export default function VideoFeed() {
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 text-white/62"
                 aria-label="Fermer la recherche"
               >
-                <AfriSellIcon name="close" size={14} />
+                <AfriZiaIcon name="close" size={14} />
               </button>
             </div>
           </form>
@@ -1259,19 +1615,19 @@ export default function VideoFeed() {
                     className="flex items-center gap-3 rounded-2xl p-2.5 text-left active:bg-white/[0.06]"
                   >
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.05] text-[#15EA3E]">
-                      {result.image ? <img src={result.image} alt="" className="h-full w-full object-cover" /> : <AfriSellIcon name="search" size={16} />}
+                      {result.image ? <img src={result.image} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="search" size={16} />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-black text-white">{result.title}</span>
                       <span className="mt-0.5 block truncate text-[10px] font-bold text-white/42">{result.type} - {result.meta}</span>
                     </span>
-                    <AfriSellIcon name="arrow" size={13} className="text-[#15EA3E]" />
+                    <AfriZiaIcon name="arrow" size={13} className="text-[#15EA3E]" />
                   </button>
                 ))}
               </div>
             ) : (
               <div className="flex min-h-[180px] flex-col items-center justify-center text-center">
-                <AfriSellIcon name="search" size={28} className="text-white/20" />
+                <AfriZiaIcon name="search" size={28} className="text-white/20" />
                 <p className="mt-3 text-sm font-black text-white">{searchQuery.trim() ? 'Aucun résultat' : 'Recherche ABC'}</p>
                 <p className="mt-1 max-w-[240px] text-xs font-semibold leading-relaxed text-white/42">
                   Trouve une publication, un utilisateur, une publicité, un produit ou une offre.
@@ -1300,10 +1656,7 @@ export default function VideoFeed() {
       )}
 
       {loading ? (
-        <div className="flex h-full flex-col items-center justify-center px-10 text-center">
-          <AfriSellIcon name="video" size={42} className="text-[#15EA3E]" />
-          <p className="mt-4 text-sm font-black uppercase tracking-wide text-white">Chargement ABC</p>
-        </div>
+        <AfriZiaLoadingState label="Chargement ABC" className="h-full px-10" />
       ) : filteredContents.length ? (
         <div className="h-full w-full snap-y snap-mandatory overflow-y-scroll scrollbar-hide">
           {filteredContents.map((content) => {
@@ -1317,10 +1670,12 @@ export default function VideoFeed() {
               linkedProduct={linkedProduct}
               isOwnContent={content.authorId === user?.uid}
               isFollowed={Boolean(followedAuthors[content.authorId])}
+              followPreference={followPreferences[content.authorId]}
               isLiked={Boolean(likedContents[content.id])}
               isFavorited={Boolean(content.linkedProductId ? cart.some((item) => item.id === content.linkedProductId) : favoriteContentIds[content.id])}
               isActive={!isPlaybackBlocked && activeContentId === content.id}
               soundEnabled={isSoundEnabled}
+              playbackRate={playbackRate}
               likeBurstActive={likeBurstContentId === content.id}
               isChromeHidden={isFeedChromeHidden}
               onBuy={() => {
@@ -1333,11 +1688,22 @@ export default function VideoFeed() {
               }}
               onOpenProduct={() => navigate(productRoute)}
               onVillage={() => handleVillageShare(content)}
-              onFollow={() => followAuthor(content)}
+              onFollow={() => {
+                if (!user) {
+                  navigate('/login', { state: { next: `/feed?post=${content.id}` } });
+                  return;
+                }
+                void followAuthor(content);
+              }}
+              onFollowPreference={(preference) => setFollowPreference(content, preference)}
               onLike={() => handleLike(content)}
               onComment={() => setCommentContent(content)}
-              onShare={() => handleShare(content)}
+              onShare={() => setShareContent(content)}
               onFavorite={() => handleFavorite(content)}
+              onGift={() => showComingSoon('Les cadeaux (Gift)')}
+              onChat={() => openCreatorChat(content)}
+              onDelete={() => void removeContent(content)}
+              onCyclePlaybackRate={cyclePlaybackRate}
               onToggleSound={() => setIsSoundEnabled((current) => !current)}
               onToggleChrome={() => setIsFeedChromeHidden((current) => !current)}
               onVisible={() => setActiveContentId(content.id)}
@@ -1348,7 +1714,7 @@ export default function VideoFeed() {
       ) : (
         <div className="flex h-full flex-col items-center justify-center px-10 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-gray-800 bg-[#050505] text-[#15EA3E]">
-            <AfriSellIcon name="video" size={28} />
+            <AfriZiaIcon name="video" size={28} />
           </div>
           <h2 className="mt-5 text-lg font-black text-white">{feedFilter === 'live' ? 'Aucun live pour le moment' : 'Aucune publication'}</h2>
           <p className="mt-2 text-sm leading-relaxed text-gray-500">
@@ -1364,10 +1730,10 @@ export default function VideoFeed() {
                 return;
               }
               if (!user) {
-                navigate('/login', { state: { next: '/feed?publish=1' } });
+                navigate('/login', { state: { next: '/create?intent=media' } });
                 return;
               }
-              setIsPublishing(true);
+              navigate('/create?intent=media');
             }}
             className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-widest text-black"
           >
@@ -1376,12 +1742,22 @@ export default function VideoFeed() {
         </div>
       )}
 
-      <PublishPanel
-        open={isPublishing}
-        onClose={() => setIsPublishing(false)}
-        onPublished={() => undefined}
-        canAssociateProduct={canAssociateProduct}
-        marketProducts={ownedMarketProducts}
+      <ShareActionsSheet
+        content={shareContent}
+        isOwnContent={Boolean(shareContent && shareContent.authorId === user?.uid)}
+        playbackRate={playbackRate}
+        onClose={() => setShareContent(null)}
+        onSystemShare={() => shareContent && void handleShare(shareContent)}
+        onCopyLink={() => shareContent && void copyShareLink(shareContent)}
+        onSendToChat={() => shareContent && void sendToZikChat(shareContent)}
+        onNotInterested={() => shareContent && markNotInterested(shareContent)}
+        onCyclePlaybackRate={cyclePlaybackRate}
+        onAddToStory={() => {
+          setShareContent(null);
+          showFlash('Choisis ton média pour l’ajouter à ta Story.', 'info');
+          navigate('/chat?space=story');
+        }}
+        onDelete={() => shareContent && void removeContent(shareContent)}
       />
 
       <CommentPanel

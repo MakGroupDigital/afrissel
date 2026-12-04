@@ -167,18 +167,50 @@ const getDirectRecipientId = (thread: AfriChatThread, currentUserId: string) => 
     .find((part) => part && part !== currentUserId) || '';
 };
 
+// Réglage ZikChat « Afficher ma connexion » : masqué = je n'apparais plus en ligne et je ne vois plus celle des autres.
+export const CHAT_PRESENCE_SETTING_KEY = 'afrizia:chat-show-presence';
+export const CHAT_PRESENCE_EVENT = 'afrizia-chat-presence-change';
+export const isChatPresenceVisible = () => {
+  try {
+    return window.localStorage.getItem(CHAT_PRESENCE_SETTING_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+export const setChatPresenceVisible = (visible: boolean) => {
+  window.localStorage.setItem(CHAT_PRESENCE_SETTING_KEY, visible ? '1' : '0');
+  window.dispatchEvent(new Event(CHAT_PRESENCE_EVENT));
+};
+
 export const useAfriChat = () => {
   const { user, profile } = useFirebaseAuth();
   const [threads, setThreads] = useState<AfriChatThread[]>([]);
   const [contacts, setContacts] = useState<AfriChatContact[]>([]);
   const [messagesByThread, setMessagesByThread] = useState<Record<string, AfriChatMessage[]>>({});
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  const [presenceVisible, setPresenceVisible] = useState(isChatPresenceVisible);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const syncPresenceSetting = () => setPresenceVisible(isChatPresenceVisible());
+    window.addEventListener(CHAT_PRESENCE_EVENT, syncPresenceSetting);
+    window.addEventListener('storage', syncPresenceSetting);
+    return () => {
+      window.removeEventListener(CHAT_PRESENCE_EVENT, syncPresenceSetting);
+      window.removeEventListener('storage', syncPresenceSetting);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       setOnlineUserIds(new Set());
+      return;
+    }
+
+    if (!presenceVisible) {
+      setOnlineUserIds(new Set());
+      void set(ref(realtimeDb, `presence/${user.uid}`), { online: false, updatedAt: Date.now() }).catch(() => undefined);
       return;
     }
 
@@ -210,7 +242,7 @@ export const useAfriChat = () => {
         updatedAt: Date.now()
       });
     };
-  }, [user]);
+  }, [user, presenceVisible]);
 
   useEffect(() => {
     let mounted = true;
@@ -324,7 +356,7 @@ export const useAfriChat = () => {
         visibility: 'public',
         type: 'village',
         status: 'Village d’achat public',
-        lastMessage: village.productName ? `Prix Village: ${village.productName}` : 'Village public AfriSell',
+        lastMessage: village.productName ? `Prix Village: ${village.productName}` : 'Village public AfriZia',
         lastMessageAt: village.createdAt || 0,
         unreadCount: 0
       }));
@@ -476,16 +508,16 @@ export const useAfriChat = () => {
       [`chatThreads/${thread.id}/lastMessageStatus`]: offline ? 'queued' : 'sent',
       [`chatThreads/${thread.id}/updatedAt`]: updatedAtValue,
       [`chatThreads/${thread.id}/members/${user.uid}`]: true,
-      [`chatThreads/${thread.id}/memberNames/${user.uid}`]: profile?.displayName || user.displayName || 'Utilisateur AfriSell'
+      [`chatThreads/${thread.id}/memberNames/${user.uid}`]: profile?.displayName || user.displayName || 'Utilisateur AfriZia'
     };
 
     if (recipientId && !recipientId.startsWith('device_')) {
       updates[`userChats/${recipientId}/${thread.id}`] = {
         threadId: thread.id,
-        title: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+        title: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
         avatarURL: profile?.photoURL || user.photoURL || '',
         participantId: user.uid,
-        participantName: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+        participantName: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
         participantAvatarURL: profile?.photoURL || user.photoURL || '',
         type: thread.type || 'direct',
         status: 'AfriChat',
@@ -542,10 +574,10 @@ export const useAfriChat = () => {
     if (!contact.id.startsWith('device_')) {
       await update(ref(realtimeDb, `userChats/${contact.id}/${threadId}`), {
         threadId,
-        title: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+        title: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
         avatarURL: profile?.photoURL || user.photoURL || '',
         participantId: user.uid,
-        participantName: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+        participantName: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
         participantAvatarURL: profile?.photoURL || user.photoURL || '',
         type: thread.type,
         status: 'AfriChat',
@@ -561,7 +593,7 @@ export const useAfriChat = () => {
       updatedAt: serverTimestamp(),
       [`members/${user.uid}`]: true,
       [`members/${contact.id}`]: true,
-      [`memberNames/${user.uid}`]: profile?.displayName || user.displayName || 'Utilisateur AfriSell',
+      [`memberNames/${user.uid}`]: profile?.displayName || user.displayName || 'Utilisateur AfriZia',
       [`memberNames/${contact.id}`]: contact.displayName
     });
 
@@ -580,7 +612,7 @@ export const useAfriChat = () => {
     if (!threadId) throw new Error('Création AfriChat impossible.');
 
     const now = Date.now();
-    const displayName = profile?.displayName || user.displayName || 'Utilisateur AfriSell';
+    const displayName = profile?.displayName || user.displayName || 'Utilisateur AfriZia';
     const thread: AfriChatThread = {
       id: threadId,
       title,
