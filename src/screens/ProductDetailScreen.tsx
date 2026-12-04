@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { get, onValue, push, ref, serverTimestamp, set, update } from 'firebase/database';
 import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
@@ -13,18 +13,20 @@ import { cn } from '../lib/utils';
 import { shareLink } from '../lib/shareLink';
 import { CloudinaryResourceType } from '../lib/cloudinary';
 import { getZandofyProductShareURL } from '../lib/zandofyShare';
+import { showComingSoon } from '../store/useNotificationCenter';
 
+// « Livraison gratuite » reste la première option et celle choisie par défaut.
 const deliveryOptions: CheckoutDelivery[] = [
   {
     id: 'intercity_free',
-    title: 'Interville gratuit',
-    description: 'Livraison gratuite entre villes partenaires.',
+    title: 'Livraison gratuite',
+    description: 'Offerte entre villes partenaires.',
     price: 0,
     eta: '2-5 jours'
   },
   {
     id: 'local_express',
-    title: 'Express local',
+    title: 'Express',
     description: 'Livraison rapide dans la même ville.',
     price: 5,
     eta: '24h'
@@ -36,6 +38,23 @@ const deliveryOptions: CheckoutDelivery[] = [
     price: 0,
     eta: 'Aujourd’hui'
   }
+];
+
+// Options visibles mais pas encore tarifées : elles s'activeront quand les tarifs seront fixés.
+const upcomingDeliveryOptions = [
+  { id: 'standard', title: 'Standard', description: '2 à 3 jours, tarif à venir.' },
+  { id: 'economy', title: 'Économique', description: '4 à 7 jours, tarif à venir.' }
+];
+
+type ProductInfoTab = 'description' | 'features' | 'specs' | 'qa';
+
+const productAttributeLabels: Array<{ keys: string[]; label: string }> = [
+  { keys: ['origin', 'origine'], label: 'Origine' },
+  { keys: ['category', 'categorie', 'catégorie'], label: 'Catégorie' },
+  { keys: ['packaging', 'conditionnement'], label: 'Conditionnement' },
+  { keys: ['type'], label: 'Type' },
+  { keys: ['cultivation', 'cultureMethod', 'modeCulture', 'methodeCulture'], label: 'Méthode de culture' },
+  { keys: ['storage', 'conservation'], label: 'Conservation' }
 ];
 
 const paymentMethods = [
@@ -317,6 +336,10 @@ export default function ProductDetailScreen() {
   const addToCart = useAppStore((state) => state.addToCart);
   const cart = useAppStore((state) => state.cart);
   const [selectedDeliveryId, setSelectedDeliveryId] = useState(deliveryOptions[0].id);
+  const [infoTab, setInfoTab] = useState<ProductInfoTab>('description');
+  const [villageHowOpen, setVillageHowOpen] = useState(false);
+  const [buyingMode, setBuyingMode] = useState<'retail' | 'wholesale' | 'village'>('retail');
+  const villageSectionRef = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState('');
   const [villageSharing, setVillageSharing] = useState(false);
   const [villageCreating, setVillageCreating] = useState(false);
@@ -1105,8 +1128,13 @@ export default function ProductDetailScreen() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">{product.category}</p>
-              <h1 className="mt-2 text-2xl font-black leading-tight">{product.title}</h1>
-              <p className="mt-2 text-sm font-semibold leading-relaxed text-white/52">{product.description}</p>
+              <h1 className="mt-2 text-xl font-black leading-tight">{product.title}</h1>
+              <p className="mt-2 line-clamp-3 text-sm font-semibold leading-relaxed text-white/52">{product.description}</p>
+              {product.description && product.description.length > 160 && (
+                <button type="button" onClick={() => { setInfoTab('description'); document.getElementById('product-info-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="mt-1 text-[11px] font-black text-[#15EA3E]">
+                  Voir plus
+                </button>
+              )}
             </div>
           </div>
 
@@ -1163,6 +1191,36 @@ export default function ProductDetailScreen() {
               </div>
             </div>
           </div>
+
+          <h2 className="mt-5 text-[15px] font-black">Choisissez votre mode d’achat</h2>
+          <div className="mt-2.5 grid grid-cols-3 gap-2">
+            {[
+              { id: 'retail' as const, title: 'Achat détail', price: formatMarketPrice(product.price || product.villagePrice, product.currency), note: 'À l’unité' },
+              { id: 'wholesale' as const, title: 'Achat en gros', price: 'Sur devis', note: 'Prix en volume' },
+              { id: 'village' as const, title: 'Prix village', price: product.villagePrice ? `Jusqu’à ${formatMarketPrice(product.villagePrice, product.currency)}` : 'Bientôt', note: 'Achats groupés' }
+            ].map((mode) => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => {
+                  setBuyingMode(mode.id);
+                  if (mode.id === 'village') villageSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  if (mode.id === 'wholesale') {
+                    navigate(`/chat?contact=${encodeURIComponent(product.authorId)}&name=${encodeURIComponent(product.authorName)}&status=${encodeURIComponent('Demande de prix en gros')}&avatar=${encodeURIComponent(product.authorAvatar || '')}`);
+                  }
+                }}
+                className={cn(
+                  'relative flex flex-col items-center rounded-2xl border px-1.5 pb-2.5 pt-3 text-center',
+                  buyingMode === mode.id ? 'border-[#15EA3E] bg-[#15EA3E]/10' : mode.id === 'village' ? 'border-amber-300/35 bg-amber-300/[0.07]' : 'border-white/10 bg-white/[0.04]'
+                )}
+              >
+                {mode.id === 'village' && <span className="absolute -top-2 right-1 rounded-full bg-[#FF8A00] px-1.5 py-0.5 text-[8px] font-black text-white">Plus économique</span>}
+                <span className="text-[11px] font-black text-white">{mode.title}</span>
+                <span className={cn('mt-1 text-[11px] font-black', mode.id === 'village' ? 'text-amber-300' : 'text-[#15EA3E]')}>{mode.price}</span>
+                <span className="mt-0.5 text-[9px] font-semibold text-white/50">{mode.note}</span>
+              </button>
+            ))}
+          </div>
         </section>
 
         {product.storeId && product.authorId === user?.uid && (
@@ -1175,19 +1233,38 @@ export default function ProductDetailScreen() {
           </section>
         )}
 
-        <section className="mt-5 rounded-[1.55rem] border border-[#15EA3E]/22 bg-[#071007] p-4 shadow-[0_18px_44px_rgba(0,0,0,0.28)]">
+        <section ref={villageSectionRef} className="mt-5 scroll-mt-24 rounded-[1.55rem] border border-[#15EA3E]/22 bg-[#071007] p-4 shadow-[0_18px_44px_rgba(0,0,0,0.28)]">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#15EA3E] text-black">
               <AfriZiaIcon name="hub" size={20} />
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Village d’achat</p>
-              <h2 className="mt-1 text-lg font-black leading-tight text-white">Créer un Village pour payer au Prix Village</h2>
+              <h2 className="mt-1 text-lg font-black leading-tight text-white">Achetez ensemble et payez moins !</h2>
               <p className="mt-1 text-xs font-semibold leading-relaxed text-white/50">
-                Le produit sera placé dans un Village AfriChat. Tu peux inviter par lien, QR code, email ou numéro, puis payer via AfriSpay.
+                Crée un Village pour payer au Prix Village : le produit est placé dans un Village ZikChat. Invite par lien, QR code, email ou numéro, puis paie via AfriSpay.
               </p>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setVillageHowOpen((current) => !current)}
+            className="mt-3 flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2.5 text-left text-[11px] font-black text-[#15EA3E]"
+            aria-expanded={villageHowOpen}
+          >
+            Comment ça marche ?
+            <AfriZiaIcon name="arrow" size={13} className={cn('transition-transform', villageHowOpen ? '-rotate-90' : 'rotate-90')} />
+          </button>
+          {villageHowOpen && (
+            <div className="mt-2 rounded-2xl border border-amber-300/25 bg-amber-300/[0.07] p-3">
+              <p className="text-[11px] font-black text-amber-200">Plus nous sommes nombreux, plus le prix baisse !</p>
+              <ol className="mt-2 space-y-1.5 text-[11px] font-semibold text-white/72">
+                <li>1. Rejoignez ou créez un village d’achat pour ce produit.</li>
+                <li>2. Invitez d’autres acheteurs : {(product.buyersCount || 0)}/{product.buyersNeeded || 1} membres pour l’instant.</li>
+                <li>3. Payez moins et bénéficiez d’une livraison groupée.</li>
+              </ol>
+            </div>
+          )}
 
           <div className="mt-4 grid grid-cols-2 gap-2">
             {[
@@ -1340,7 +1417,95 @@ export default function ProductDetailScreen() {
                 </span>
               </button>
             ))}
+            {product.deliveryMode !== 'pickup' && upcomingDeliveryOptions.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                onClick={() => showComingSoon(`La livraison ${option.title}`)}
+                className="flex w-full items-center gap-3 rounded-2xl border border-dashed border-white/12 bg-white/[0.02] p-3 text-left opacity-70"
+              >
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-black/30 text-white/45">
+                  <AfriZiaIcon name="clock" size={17} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-black text-white">{option.title}</p>
+                  <p className="mt-0.5 text-[11px] font-semibold text-white/42">{option.description}</p>
+                </div>
+                <span className="text-[9px] font-black uppercase tracking-wider text-white/45">Bientôt</span>
+              </button>
+            ))}
           </div>
+        </section>
+
+        <section id="product-info-tabs" className="mt-5 scroll-mt-24 rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-3">
+          <div className="scrollbar-hide flex gap-1 overflow-x-auto border-b border-white/10">
+            {([
+              ['description', 'Description'],
+              ['features', 'Caractéristiques'],
+              ['specs', 'Spécifications'],
+              ['qa', 'Q&A']
+            ] as Array<[ProductInfoTab, string]>).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setInfoTab(id)}
+                className={cn('shrink-0 border-b-2 px-2.5 pb-2 pt-1 text-[11px] font-black', infoTab === id ? 'border-[#15EA3E] text-[#15EA3E]' : 'border-transparent text-white/50')}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {infoTab === 'description' && (
+            <p className="mt-3 whitespace-pre-line text-[12px] font-medium leading-relaxed text-white/72">{product.description || 'Le vendeur n’a pas encore ajouté de description.'}</p>
+          )}
+          {infoTab === 'features' && (() => {
+            const spec = (product.productSpec || {}) as Record<string, unknown>;
+            const readSpec = (keys: string[]) => {
+              const key = keys.find((candidate) => spec[candidate] !== undefined && String(spec[candidate]).trim());
+              return key ? String(spec[key]) : '';
+            };
+            const rows = productAttributeLabels.map((attribute) => ({
+              label: attribute.label,
+              value: attribute.label === 'Catégorie' ? readSpec(attribute.keys) || product.category || '' : attribute.label === 'Origine' ? readSpec(attribute.keys) || product.location || '' : readSpec(attribute.keys)
+            }));
+            return (
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                {rows.map((row) => (
+                  <div key={row.label} className="rounded-xl border border-white/10 bg-black/20 p-2.5">
+                    <p className="text-[9px] font-black uppercase tracking-wider text-white/40">{row.label}</p>
+                    <p className={cn('mt-1 text-[11.5px] font-bold', row.value ? 'text-white' : 'text-white/35')}>{row.value || 'Non renseigné'}</p>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+          {infoTab === 'specs' && (
+            <div className="mt-3 divide-y divide-white/[0.07] text-[11.5px]">
+              {[
+                ['Référence (SKU)', product.sku || '—'],
+                ['Stock', product.stockMode === 'unlimited' ? 'Disponible' : product.stock !== undefined ? `${product.stock} disponible(s)` : '—'],
+                ['Catégorie catalogue', product.catalogCategory || product.category || '—'],
+                ['Localisation', product.location || '—'],
+                ['Vendeur', product.storeName || product.authorName]
+              ].map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3 py-2">
+                  <span className="font-semibold text-white/50">{label}</span>
+                  <span className="text-right font-black text-white">{value}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          {infoTab === 'qa' && (
+            <div className="mt-3 text-center">
+              <p className="text-[12px] font-semibold text-white/60">Une question sur ce produit ? Le vendeur te répond directement dans ZikChat.</p>
+              <Link
+                to={`/chat?contact=${encodeURIComponent(product.authorId)}&name=${encodeURIComponent(product.authorName)}&status=${encodeURIComponent(`Question : ${product.title}`.slice(0, 80))}&avatar=${encodeURIComponent(product.authorAvatar || '')}`}
+                className="mt-3 inline-flex rounded-xl bg-[#15EA3E] px-4 py-2.5 text-[11px] font-black text-black"
+              >
+                Poser une question au vendeur
+              </Link>
+            </div>
+          )}
         </section>
 
         <section className="mt-5 grid grid-cols-3 gap-2">

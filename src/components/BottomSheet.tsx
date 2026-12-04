@@ -7,6 +7,7 @@ import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
 import { useAfriSpayWallet } from '../hooks/useAfriSpayWallet';
 import { completeCommerceOrder } from '../domains/commerce';
 import { downloadDataUrl, generateOrderDocumentPng, OrderDocumentKind } from '../lib/orderDocument';
+import { notifyUser } from '../store/useNotificationCenter';
 
 const formatPrice = (value: number, currency = 'USD') => {
   if (currency === 'USD') return `$${value.toLocaleString('fr-FR')}`;
@@ -74,6 +75,18 @@ export default function BottomSheet() {
         pendingPayment: result.paymentStatus === 'pending_operator'
       });
       setPaymentStatus(result.paymentStatus === 'pending_operator' ? 'pending' : 'success');
+      notifyUser(
+        {
+          title: result.paymentStatus === 'pending_operator' ? 'Commande enregistrée' : 'Commande confirmée',
+          body: result.paymentStatus === 'pending_operator'
+            ? `« ${selectedProduct.name} » : valide le paiement sur ton téléphone pour finaliser.`
+            : `« ${selectedProduct.name} » · ${formatPrice(result.totalAmount, result.currency)}. Suis-la dans Mes commandes.`,
+          kind: 'success',
+          route: `/order/${result.orderId}`,
+          module: 'Zando'
+        },
+        { system: true }
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Paiement impossible.';
       setCheckoutError(paymentMode === 'mobile_money' && /wonya/i.test(message)

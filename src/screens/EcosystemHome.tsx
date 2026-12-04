@@ -2,7 +2,27 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, UIEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, onValue, ref, remove, set } from 'firebase/database';
-import { Building2, CalendarDays, UtensilsCrossed } from 'lucide-react';
+import {
+  Bell,
+  Bot,
+  BriefcaseBusiness,
+  Building2,
+  CalendarDays,
+  FileText,
+  GraduationCap,
+  HandHeart,
+  HeartPulse,
+  History,
+  Megaphone,
+  Palette,
+  Plane,
+  Plus,
+  ShoppingBag,
+  Siren,
+  Store,
+  UtensilsCrossed
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { ecosystemModules } from '../data/ecosystem';
 import { AfriZiaIcon } from '../components/AfriZiaIcon';
 import { InvertedAfricaLogo } from '../components/InvertedAfricaLogo';
@@ -10,7 +30,8 @@ import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
 import { AfriMarketContent, formatMarketPrice, useAfriMarket } from '../hooks/useAfriMarket';
 import { useAfriSpayWallet } from '../hooks/useAfriSpayWallet';
 import { realtimeDb } from '../lib/firebase';
-import { AFRIZIA_MAIN_LOGO } from '../lib/branding';
+import { AFRIZIA_ICON_TRANSPARENT, AFRIZIA_MAIN_LOGO, AFRIZIA_NAME_LOGO, WEZANDOFY_LOGO } from '../lib/branding';
+import { showComingSoon, useNotificationCenter } from '../store/useNotificationCenter';
 import { cn } from '../lib/utils';
 import { executeWalletOperation, WalletOperationType } from '../domains/payment';
 
@@ -60,6 +81,42 @@ const quickActions: QuickAction[] = [
   { label: 'Immo', route: '/offers/immo', visual: 'real-estate' },
   { label: 'Zandofy', route: '/zandofy', visual: 'zandofy' }
 ];
+
+type HomeModule = {
+  label: string;
+  route?: string;
+  icon?: LucideIcon;
+  image?: string;
+  comingSoon?: string;
+};
+
+// Disposition des modules de la page d'accueil (dessin client : 5 colonnes, « Voir + » en dernier).
+const homeModules: HomeModule[] = [
+  { label: 'ZikFood', route: '/offers/restauration', icon: UtensilsCrossed },
+  { label: 'ZikEvent', route: '/offers/event', icon: CalendarDays },
+  { label: 'Ndaku', route: '/offers/immo', icon: Building2 },
+  { label: 'SafariX', route: '/safari', icon: Plane },
+  { label: 'WeZandofy', route: '/zandofy', image: WEZANDOFY_LOGO },
+  { label: 'ZikAfya', route: '/med', icon: HeartPulse },
+  { label: 'ZikScola', route: '/school', icon: GraduationCap },
+  { label: 'Talenta', route: '/freelance', icon: BriefcaseBusiness },
+  { label: 'Biashara', route: '/biashara', icon: Store },
+  { label: 'Urgences', icon: Siren, comingSoon: 'Le module Urgences' },
+  { label: 'ZikPax', icon: HandHeart, comingSoon: 'Le module ZikPax' },
+  { label: 'ZikAI', route: '/afriai', icon: Bot },
+  { label: 'ZikArts', icon: Palette, comingSoon: 'Le module ZikArts' },
+  { label: 'ZikAds', route: '/promos', icon: Megaphone },
+  { label: 'Voir +', route: '/apps', icon: Plus }
+];
+
+const mySpaceLinks = [
+  { label: 'Mes factures', route: '/market/orders?view=invoices', icon: FileText },
+  { label: 'Mes commandes', route: '/market/orders', icon: ShoppingBag },
+  { label: 'Mes comptes business', route: '/profile?panel=business', icon: BriefcaseBusiness },
+  { label: 'Historique', route: '/wallet', icon: History }
+];
+
+type DiscoveryTab = 'requests' | 'nearby' | 'trending';
 
 const fallbackPromos = [
   { title: 'Mode locale', label: 'Market', image: '/afrimarket.jpeg', route: '/market' },
@@ -301,6 +358,33 @@ export default function EcosystemHome() {
   const homeChromeLockUntilRef = useRef(0);
   const { profile, user } = useFirebaseAuth();
   const { abcContents, marketProducts } = useAfriMarket();
+  const unreadNotifications = useNotificationCenter((state) => state.items.filter((item) => !item.read).length);
+  const [discoveryTab, setDiscoveryTab] = useState<DiscoveryTab>('requests');
+  const homeCounters = useMemo(() => [
+    { label: 'Annonces', value: abcContents.filter((item) => item.linkedProductId).length, route: '/feed' },
+    { label: 'Promo', value: marketProducts.filter((item) => item.salePrice !== undefined && item.regularPrice !== undefined && item.salePrice < item.regularPrice).length, route: '/promos' },
+    { label: 'Villages d’achat', value: marketProducts.filter((item) => Number(item.villagePrice || 0) > 0 && Number(item.villagePrice) < Number(item.price || 0)).length, route: '/market' },
+    { label: 'Lives shopping', value: abcContents.filter((item) => item.isLive || item.liveStatus === 'live').length, route: '/feed' }
+  ], [abcContents, marketProducts]);
+  const discoveryItems = useMemo(() => {
+    const city = String(profile?.city || '').trim().toLowerCase();
+    if (discoveryTab === 'requests') {
+      return marketProducts.filter((item) => item.target === 'offer').slice(0, 9);
+    }
+    if (discoveryTab === 'nearby') {
+      const local = city
+        ? marketProducts.filter((item) => String(item.location || item.city || '').toLowerCase().includes(city))
+        : [];
+      return (local.length ? local : marketProducts).slice(0, 9);
+    }
+    return [...marketProducts]
+      .sort((first, second) => (
+        Number(second.likesCount || 0) + Number(second.buyersCount || 0) * 3 + Number(second.sharesCount || 0) * 2
+      ) - (
+        Number(first.likesCount || 0) + Number(first.buyersCount || 0) * 3 + Number(first.sharesCount || 0) * 2
+      ))
+      .slice(0, 9);
+  }, [discoveryTab, marketProducts, profile?.city]);
   const { wallet, balance, currency, accountLabel, loading: walletLoading } = useAfriSpayWallet();
   const firstName = (profile?.displayName || user?.displayName || 'Utilisateur').split(' ')[0];
   const timeGreeting = getTimeGreeting();
@@ -756,14 +840,24 @@ export default function EcosystemHome() {
         <div className="flex items-center justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <img src="/afrisell-super-app-icon-removebg-preview.png" alt="AfriZia" className="h-8 w-8 shrink-0 object-contain" />
-              <span className="shrink-0 font-sans text-[14px] font-black leading-none text-[#15EA3E]">afrizia</span>
-              <h1 className="truncate text-[11px] font-black text-white/78">{timeGreeting} {firstName}</h1>
+              <img src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-9 w-9 shrink-0 object-contain" />
+              <img src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="ecosystem-name-logo h-[22px] w-auto shrink-0 object-contain" />
             </div>
+            <h1 className="mt-0.5 truncate pl-1 text-[10px] font-bold text-white/60">{timeGreeting} {firstName}</h1>
           </div>
-          <div className="flex shrink-0 items-center">
-            <Link to="/profile" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#15EA3E]" aria-label="Profil">
-              <AfriZiaIcon name="profile" size={19} />
+          <div className="flex shrink-0 items-center gap-2">
+            <Link to="/notifications" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#15EA3E]" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : 'Notifications'}>
+              <Bell size={18} />
+              {unreadNotifications > 0 && (
+                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white">
+                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
+                </span>
+              )}
+            </Link>
+            <Link to="/profile" className="flex shrink-0 flex-col items-center gap-0.5 text-[#15EA3E]" aria-label="Mon profil">
+              <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#15EA3E]/40 bg-white/[0.04]">
+                {profile?.photoURL ? <img src={profile.photoURL} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="profile" size={19} />}
+              </span>
             </Link>
           </div>
         </div>
@@ -776,7 +870,7 @@ export default function EcosystemHome() {
             <input
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder="Chercher produit, médecin, emploi, cours..."
+              placeholder="Chercher produits, emploi, médecins..."
               className="h-full min-w-0 flex-1 bg-transparent text-xs font-bold text-white outline-none placeholder:text-white/38"
             />
             <button
@@ -941,23 +1035,104 @@ export default function EcosystemHome() {
       </section>
 
       <section className="mt-3 shrink-0 px-4">
-        <div className="grid grid-cols-4 gap-x-3 gap-y-3">
-          {quickActions.map((action) => (
-            <Link
-              key={action.label}
-              to={getActionLink(action)}
-              state={action.requiresAuth && !user ? { next: action.route } : undefined}
-              className="flex min-w-0 flex-col items-center gap-2 active:scale-[0.97]"
-            >
-              <span className="ecosystem-quick-action flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-[#15EA3E]/18 bg-black shadow-[0_10px_24px_rgba(0,0,0,0.24)]">
-                <QuickActionArtwork visual={action.visual} />
-              </span>
-              <span className="quick-action-label min-h-5 w-full rounded-full px-1.5 py-0.5 text-center text-[9px] font-black leading-tight text-white/66">{action.label}</span>
+        <div className="scrollbar-hide flex gap-3 overflow-x-auto border-b border-white/[0.07] pb-2">
+          {homeCounters.map((counter) => (
+            <Link key={counter.label} to={counter.route} className="shrink-0 text-[10px] font-black uppercase tracking-wide text-white/70">
+              {counter.label} : <span className="text-[#15EA3E]">{counter.value.toLocaleString('fr-FR')}</span>
             </Link>
           ))}
         </div>
       </section>
       </div>
+
+      <section className="mt-3 px-4">
+        <div className="grid grid-cols-5 gap-x-2 gap-y-3">
+          {homeModules.map((module) => {
+            const Icon = module.icon;
+            const content = (
+              <>
+                <span className="ecosystem-quick-action flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-[#15EA3E]/18 bg-black shadow-[0_10px_24px_rgba(0,0,0,0.24)]">
+                  {module.image ? (
+                    <img src={module.image} alt="" className="h-9 w-9 object-contain" />
+                  ) : Icon ? (
+                    <Icon size={21} strokeWidth={2.1} className="text-[#15EA3E]" />
+                  ) : null}
+                </span>
+                <span className="quick-action-label w-full truncate text-center text-[9px] font-black leading-tight text-white/70">{module.label}</span>
+              </>
+            );
+            return module.route ? (
+              <Link key={module.label} to={module.route} className="flex min-w-0 flex-col items-center gap-1.5 active:scale-[0.97]">
+                {content}
+              </Link>
+            ) : (
+              <button key={module.label} type="button" onClick={() => showComingSoon(module.comingSoon)} className="flex min-w-0 flex-col items-center gap-1.5 active:scale-[0.97]">
+                {content}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-4 px-4">
+        <div className="scrollbar-hide flex gap-2 overflow-x-auto">
+          {mySpaceLinks.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.label}
+                to={user ? item.route : '/login'}
+                state={!user ? { next: item.route } : undefined}
+                className="ecosystem-space-link flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-[10.5px] font-black text-white/80"
+              >
+                <Icon size={14} className="text-[#15EA3E]" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="mt-3 px-4">
+        <div className="ecosystem-discovery-card rounded-[1.5rem] border border-white/10 bg-white/[0.035] p-3">
+          <div className="scrollbar-hide flex gap-2 overflow-x-auto">
+            {([
+              ['requests', 'Demandes'],
+              ['nearby', 'Nouveautés autour de moi'],
+              ['trending', 'Produits/services tendances']
+            ] as Array<[DiscoveryTab, string]>).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setDiscoveryTab(id)}
+                className={cn(
+                  'shrink-0 rounded-full border px-3 py-1.5 text-[10px] font-black',
+                  discoveryTab === id ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/12 text-white/65'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {discoveryItems.length ? (
+            <div className="scrollbar-hide mt-3 flex gap-2.5 overflow-x-auto pb-1">
+              {discoveryItems.map((item) => (
+                <Link key={item.id} to={getContentRoute(item)} className="w-[31%] min-w-[104px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
+                  <img src={item.coverURL || '/afrimarket.jpeg'} alt="" className="h-24 w-full object-cover" />
+                  <span className="block p-2">
+                    <span className="block truncate text-[10.5px] font-black text-white">{item.title}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] font-bold text-[#15EA3E]">{formatMarketPrice(item.villagePrice || item.price, item.currency) || item.offerModule || item.category}</span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-3 rounded-2xl border border-dashed border-white/12 p-4 text-center text-[11px] font-semibold text-white/45">
+              {discoveryTab === 'requests' ? 'Aucune demande publiée pour le moment.' : 'Rien à afficher pour le moment.'}
+            </p>
+          )}
+        </div>
+      </section>
 
       <section className="px-4 pt-4">
         <Link

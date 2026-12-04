@@ -16,6 +16,7 @@ import AppsDirectoryScreen from './screens/AppsDirectoryScreen';
 import SafariServicesScreen from './screens/SafariServicesScreen';
 import ModuleSuiteScreen, { ModuleActionScreen } from './screens/ModuleSuiteScreen';
 import VideoFeed from './screens/VideoFeed';
+import NotificationsScreen from './screens/NotificationsScreen';
 import CreateHubScreen from './screens/CreateHubScreen';
 import CreatePostScreen from './screens/CreatePostScreen';
 import AfriAiTalkScreen from './screens/AfriAiTalkScreen';
@@ -190,6 +191,7 @@ function AppRoutes() {
         <Route path="/fpp" element={<ModuleSuiteScreen moduleId="fpp" />} />
         <Route path="/fpp/:actionId" element={<ModuleActionScreen moduleId="fpp" />} />
         <Route path="/feed" element={<VideoFeed />} />
+        <Route path="/notifications" element={<NotificationsScreen />} />
         <Route path="/create/hub" element={<RequireAuth><CreateHubScreen /></RequireAuth>} />
         <Route path="/create" element={<RequireAuth><CreatePostScreen /></RequireAuth>} />
         <Route path="/market" element={<MarketHome />} />

@@ -7,6 +7,7 @@ import { InvertedAfricaLogo } from './InvertedAfricaLogo';
 import OfflineStatus from './OfflineStatus';
 import PwaInstallPrompt from './PwaInstallPrompt';
 import AppQuickActions from './AppQuickActions';
+import GlobalActivityLayer from './GlobalActivityLayer';
 import { useCommercePaymentReconciliation } from '../hooks/useCommercePaymentReconciliation';
 
 interface PhoneWrapperProps {
@@ -75,6 +76,8 @@ export default function PhoneWrapper({ children }: PhoneWrapperProps) {
         {!isImmersive && <PwaInstallPrompt />}
 
         {!isImmersive && <OfflineStatus />}
+
+        <GlobalActivityLayer />
 
         <div className="pointer-events-none absolute bottom-1 left-1/2 z-50 hidden h-1 w-24 -translate-x-1/2 rounded-full bg-white/20 md:block"></div>
       </div>

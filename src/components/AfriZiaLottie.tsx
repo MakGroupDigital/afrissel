@@ -3,6 +3,7 @@ import lottie, { AnimationItem } from 'lottie-web';
 import openingAnimation from '../assets/lottie/afrizia-opening.json';
 import loadingAnimation from '../assets/lottie/afrizia-loader.json';
 import { AfriZiaIcon, AfriZiaIconName } from './AfriZiaIcon';
+import { AFRIZIA_ICON_TRANSPARENT } from '../lib/branding';
 
 type AfriZiaLottieProps = {
   variant: 'opening' | 'loading';
@@ -12,7 +13,7 @@ type AfriZiaLottieProps = {
 };
 
 const openingModules: AfriZiaIconName[] = ['video', 'market', 'chat', 'pay', 'location', 'school'];
-const SPLASH_LOGO = '/afrisell-super-app-icon-removebg-preview.png';
+const SPLASH_LOGO = AFRIZIA_ICON_TRANSPARENT;
 
 export function AfriZiaLottie({
   variant,

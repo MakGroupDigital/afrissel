@@ -11,6 +11,7 @@ import {
   isAccountSetupComplete
 } from '../lib/accountTypes';
 import { isCloudinaryReady, uploadMediaToCloudinary } from '../lib/cloudinary';
+import { notifyUser } from '../store/useNotificationCenter';
 import {
   AFRICAN_COUNTRIES_BY_PRIORITY,
   buildInternationalPhone,
@@ -316,6 +317,16 @@ export default function AccountSetupScreen() {
         logoURL,
         mediaURL
       });
+      notifyUser(
+        {
+          title: 'Bienvenue sur AfriZia !',
+          body: `Ton inscription est terminée${displayName.trim() ? `, ${displayName.trim()}` : ''}. Ton compte est prêt : publie, achète et discute dès maintenant.`,
+          kind: 'success',
+          route: '/profile',
+          module: 'AfriZia'
+        },
+        { toast: true, system: true }
+      );
       navigate('/ecosystem', { replace: true });
     } catch (completeError) {
       console.error('Finalisation compte AfriZia impossible:', completeError);

@@ -1211,3 +1211,117 @@
   background: #050705 !important;
   color: #fff !important;
 }
+
+/* AfriZia : carte de félicitations (publication terminée) et écran de fin des vidéos ZikTok. */
+.afrizia-congrats {
+  animation: afrizia-congrats-in 420ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
+}
+
+.abc-end-card {
+  animation: afrizia-fade-in 360ms ease-out both;
+}
+
+@keyframes afrizia-congrats-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes afrizia-fade-in {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
+/* Zando : panneaux « mode d'achat », village d'achat et badges en mode clair. */
+.app-light .market-home .zando-panel {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(11, 96, 35, 0.16);
+  box-shadow: 0 10px 22px rgba(10, 68, 28, 0.07);
+}
+
+.app-light .market-home .zando-panel .text-white,
+.app-light .market-home .zando-light-text .text-white,
+.app-light .market-home .zando-light-text.text-white {
+  color: #10251a;
+}
+
+.app-light .market-home .zando-panel [class*="text-white/"],
+.app-light .market-home .zando-light-text [class*="text-white/"] {
+  color: #4d6656;
+}
+
+.app-light .market-home .zando-panel .text-amber-200 {
+  color: #92400e;
+}
+
+/* Profil public : contrastes du mode clair pour l'en-tête photo, les onglets et la grille de contenus. */
+.app-light .profile-public-hero [class*="bg-black/"] {
+  background-color: rgba(0, 0, 0, 0.45);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.app-light .profile-public-content [role="tab"][aria-selected="false"] {
+  color: #6b806f;
+}
+
+.app-light .profile-public-content > :not(.profile-public-hero) .text-white\/22 {
+  color: #c5d3c8;
+}
+
+.app-light .profile-public-content .profile-public-content-card [class*="text-[#15EA3E]"] {
+  color: #8df4a6;
+}
+
+/* Profil privé : tuiles sombres (tableau de bord, vitrine Zando) et vignettes vidéo en mode clair. */
+.app-light .profile-private-content .profile-dark-tile,
+.app-light .profile-private-content .profile-dark-tile .text-white,
+.app-light .profile-private-content .profile-zando-card,
+.app-light .profile-private-content .profile-zando-card .text-white {
+  color: #ffffff;
+}
+
+.app-light .profile-private-content .profile-zando-card [class*="bg-black/"] {
+  background-color: rgba(0, 0, 0, 0.25);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.app-light .profile-private-content .profile-public-content-card .text-white,
+.app-light .profile-private-content .profile-public-content-card [class*="text-white/"] {
+  color: #ffffff;
+}
+
+.app-light .profile-private-content [role="tab"][aria-selected="false"] {
+  color: #6b806f;
+}
+
+/* ZikChat : taille du texte des messages (Paramètres > Paramètres du chat). */
+.africhat-text-sm .africhat-message-text {
+  font-size: 12px;
+}
+
+.africhat-text-lg .africhat-message-text {
+  font-size: 15.5px;
+}
+
+/* ZikChat : bulle vocale lisible en mode clair. */
+.app-light .africhat-voice-bubble {
+  background: #ffffff;
+  border-color: rgba(11, 95, 35, 0.14);
+  box-shadow: 0 6px 14px rgba(10, 68, 28, 0.07);
+}
+
+.app-light .africhat-voice-bubble[class*="bg-[#0d2a14]"] {
+  background: #dcf5df;
+  border-color: rgba(12, 121, 43, 0.25);
+}
+
+.app-light .africhat-voice-bubble [class*="bg-white/"] {
+  background: rgba(23, 53, 30, 0.22);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.app-light .africhat-voice-bubble [class*="text-[#15EA3E]"] {
+  color: #087a28;
+}

@@ -39,6 +39,8 @@ export type AfriMarketContent = {
   commentsCount?: number;
   sharesCount?: number;
   followsCount?: number;
+  viewsCount?: number;
+  favoritesCount?: number;
   isLive?: boolean;
   liveStatus?: 'scheduled' | 'live' | 'ended' | string;
   target?: 'abc' | 'text' | 'market' | 'offer' | string;
@@ -132,6 +134,21 @@ export type AfriMarketPostInput = {
   offerModule?: string;
   textStyle?: string;
   onUploadProgress?: (completed: number, total: number) => void;
+  /** Progression de l'envoi des médias en octets (0 à 1). */
+  onBytesProgress?: (fraction: number) => void;
+  /** Étape en cours : envoi des fichiers puis examen / mise en ligne. */
+  onStage?: (stage: 'uploading' | 'review') => void;
+  /** Produit tout juste créé, pas encore reçu dans la liste locale (vidéo de présentation). */
+  linkedProductSnapshot?: AfriMarketContent;
+};
+
+/** Titre lisible d'une publication : titre saisi, sinon début de la description. */
+export const getContentDisplayTitle = (content: Pick<AfriMarketContent, 'title' | 'description' | 'authorName'>) => {
+  const title = String(content.title || '').trim();
+  if (title) return title;
+  const firstLine = String(content.description || '').trim().split(/\n/)[0] || '';
+  if (firstLine) return firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
+  return `Publication de ${content.authorName || 'AfriZia'}`;
 };
 
 type RawContent = Omit<AfriMarketContent, 'id'> & {
@@ -277,6 +294,8 @@ export const normalizeContent = (id: string, content: RawContent): AfriMarketCon
     commentsCount: toNumber(content.commentsCount),
     sharesCount: toNumber(content.sharesCount),
     followsCount: toNumber(content.followsCount),
+    viewsCount: toNumber(content.viewsCount),
+    favoritesCount: toNumber(content.favoritesCount),
     isLive: Boolean(content.isLive),
     liveStatus: content.liveStatus || '',
     target: content.target || '',
@@ -609,17 +628,19 @@ export const useAfriMarket = () => {
       throw new Error('Connecte-toi pour publier.');
     }
 
-    const title = input.title.trim();
     const description = input.description.trim();
     const files = (input.files || []).filter(Boolean);
     const hasVideo = files.some((file) => getMediaFileKind(file) === 'video');
     const hasImage = files.some((file) => getMediaFileKind(file) === 'image');
     const isTextPost = input.target === 'text';
     const isDirectMarketItem = input.target === 'market' || input.target === 'offer';
+    // Le titre et la description sont facultatifs pour un média ; un nom de fichier n'est jamais un titre.
+    const descriptionFirstLine = description.split(/\n/)[0]?.trim() || '';
+    const title = input.title.trim() || (descriptionFirstLine.length > 80 ? `${descriptionFirstLine.slice(0, 77)}…` : descriptionFirstLine);
 
-    if (!title) throw new Error('Ajoute un titre.');
-    if (!description) throw new Error('Ajoute une description.');
-    if (!files.length && !isTextPost) throw new Error('Ajoute une video ou des photos.');
+    if (isTextPost && !description) throw new Error('Écris le texte de ta publication.');
+    if (isDirectMarketItem && !title) throw new Error('Donne un nom à ton produit ou à ton offre.');
+    if (!files.length && !isTextPost) throw new Error('Ajoute une vidéo ou des photos.');
     if (files.filter((file) => getMediaFileKind(file) === 'image').length > 7) {
       throw new Error('Un poste photo accepte maximum 7 photos.');
     }
@@ -633,9 +654,14 @@ export const useAfriMarket = () => {
     const postId = postRef.key;
     if (!postId) throw new Error('Publication impossible pour le moment.');
 
+    input.onStage?.('uploading');
     const uploads = files.length
-      ? await uploadMediaBatchToCloudinary(files, user.uid, { onProgress: input.onUploadProgress })
+      ? await uploadMediaBatchToCloudinary(files, user.uid, {
+        onProgress: input.onUploadProgress,
+        onBytesProgress: input.onBytesProgress
+      })
       : [];
+    input.onStage?.('review');
     const media: AfriMarketMedia[] = uploads.map((upload, index) => ({
       ...upload,
       id: `${postId}_${index}`
@@ -646,6 +672,7 @@ export const useAfriMarket = () => {
     const isVideo = media.some((item) => item.resourceType === 'video');
     const linkedProduct = input.linkedProductId
       ? marketProducts.find((product) => product.id === input.linkedProductId)
+        || (input.linkedProductSnapshot?.id === input.linkedProductId ? input.linkedProductSnapshot : undefined)
       : undefined;
     const isSellable = Boolean(linkedProduct || isDirectMarketItem || input.isSellable);
     const format = isTextPost ? 'article' : isVideo ? 'video' : media.length > 1 ? 'gallery' : 'article';
@@ -937,6 +964,41 @@ export const useAfriMarket = () => {
     }
   };
 
+  // Vues : une seule par publication et par session, sans bloquer la lecture si la base refuse.
+  const recordView = async (content: AfriMarketContent) => {
+    const sessionKey = `afrizia:viewed:${content.id}`;
+    try {
+      if (window.sessionStorage.getItem(sessionKey)) return;
+      window.sessionStorage.setItem(sessionKey, '1');
+    } catch {
+      // sessionStorage indisponible : on compte quand même.
+    }
+    try {
+      await runTransaction(ref(realtimeDb, `abcPosts/${content.id}/viewsCount`), (current) => toNumber(current) + 1);
+    } catch (viewError) {
+      console.warn('Compteur de vues indisponible:', viewError);
+    }
+  };
+
+  const recordFavorite = async (content: AfriMarketContent, added: boolean) => {
+    if (!user) return;
+    try {
+      await runTransaction(ref(realtimeDb, `abcPosts/${content.id}/favoritesCount`), (current) => Math.max(0, toNumber(current) + (added ? 1 : -1)));
+    } catch (favoriteError) {
+      console.warn('Compteur de favoris indisponible:', favoriteError);
+    }
+  };
+
+  const deleteContent = async (content: AfriMarketContent) => {
+    if (!user) throw new Error('Connecte-toi pour supprimer cette publication.');
+    if (content.authorId !== user.uid) throw new Error('Seul le créateur peut supprimer cette publication.');
+    await update(ref(realtimeDb), {
+      [`abcPosts/${content.id}/status`]: 'deleted',
+      [`abcPosts/${content.id}/updatedAt`]: Date.now()
+    });
+    setAbcContents((current) => current.filter((item) => item.id !== content.id));
+  };
+
   return useMemo(() => ({
     abcContents,
     marketProducts,
@@ -952,6 +1014,9 @@ export const useAfriMarket = () => {
     toggleLike,
     watchComments,
     addComment,
-    recordShare
+    recordShare,
+    recordView,
+    recordFavorite,
+    deleteContent
   }), [abcContents, commentsByContent, error, followedAuthors, likedContents, loading, marketProducts, mutualAuthors, zikMartProducts]);
 };

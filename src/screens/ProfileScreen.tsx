@@ -1,15 +1,67 @@
 import { ChangeEvent, FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { Loader2 } from 'lucide-react';
+import {
+  Archive,
+  Award,
+  Baby,
+  BadgeCheck,
+  BadgeDollarSign,
+  Bug,
+  ChevronDown,
+  ChevronRight,
+  Clock,
+  Copy,
+  CreditCard,
+  Eye,
+  FileText,
+  Gavel,
+  Headphones,
+  Heart,
+  History,
+  IdCard,
+  KeyRound,
+  LayoutDashboard,
+  LifeBuoy,
+  Lightbulb,
+  Link2,
+  Loader2,
+  MapPin,
+  Megaphone,
+  Menu,
+  Package,
+  Pencil,
+  Play,
+  Receipt,
+  Repeat,
+  RotateCcw,
+  Rocket,
+  Settings,
+  ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
+  Smartphone,
+  Star,
+  Tags,
+  Ticket,
+  TicketPercent,
+  Truck,
+  Users,
+  UserX,
+  Wallet
+} from 'lucide-react';
 import { updateProfile } from 'firebase/auth';
-import { get, ref, serverTimestamp, update } from 'firebase/database';
+import { equalTo, get, onValue, orderByChild, push, query, ref, serverTimestamp, set, update } from 'firebase/database';
 import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
 import { uploadMediaToCloudinary } from '../lib/cloudinary';
 import { realtimeDb } from '../lib/firebase';
 import { updateAfriZiaUserPhoto, useFirebaseAuth } from '../hooks/useFirebaseAuth';
-import { useAfriMarket } from '../hooks/useAfriMarket';
+import { formatMarketPrice, useAfriMarket } from '../hooks/useAfriMarket';
 import { getAccountRoleDefinition, getAccountSubtypeDefinition } from '../lib/accountTypes';
-import { AFRIZIA_MAIN_LOGO } from '../lib/branding';
+import { AFRIZIA_MAIN_LOGO, ZANDO_ICON } from '../lib/branding';
+import { formatCompactCount, getAfriZiaNumber, SOCIAL_NETWORKS, SocialLinks, SocialNetworkId, toSocialURL } from '../lib/profileIdentity';
+import { copyShareLink } from '../lib/shareLink';
+import { useAppStore } from '../store/useAppStore';
+import { showComingSoon, showFlash } from '../store/useNotificationCenter';
 import {
   AFRICAN_COUNTRIES_BY_PRIORITY,
   buildInternationalPhone,
@@ -19,7 +71,44 @@ import {
 } from '../lib/africaLocation';
 import { cn } from '../lib/utils';
 
-type ProfilePanel = 'profile' | 'business' | 'settings' | 'account' | 'app' | 'notifications' | 'privacy' | 'multiAccount' | null;
+type ProfilePanel = 'profile' | 'business' | 'settings' | 'account' | 'app' | 'notifications' | 'privacy' | 'multiAccount' | 'social' | 'topics' | 'security' | 'support' | null;
+
+type PrivateTab = 'all' | 'ziktok' | 'vitrines' | 'favoris' | 'historique' | 'archives';
+
+type ProfileOrder = { id: string; status?: string; paymentStatus?: string; sellerId?: string; buyerId?: string };
+
+type ExtraSettingItem = {
+  id: string;
+  title: string;
+  description: string;
+  icon: ReactNode;
+  action: () => void;
+};
+
+const PROFILE_PANELS = ['profile', 'business', 'settings', 'account', 'app', 'notifications', 'privacy', 'multiAccount', 'social', 'topics', 'security', 'support'] as const;
+
+const FAVORITE_TOPICS = [
+  'Mode & beauté', 'Alimentation', 'Agriculture', 'Tech & téléphones', 'Formation & éducation', 'Santé & bien-être',
+  'Immobilier', 'Transport & voyage', 'Musique & culture', 'Sport', 'Entrepreneuriat', 'Emploi & freelance',
+  'Événements', 'Maison & déco'
+];
+
+const PENDING_PAYMENT_STATUSES = ['pending', 'awaiting_delivery_payment', 'awaiting_mobile_payment', 'payment_failed'];
+const REFUND_STATUSES = ['refund_requested', 'refunding', 'refunded'];
+
+const providerLabels: Record<string, string> = {
+  password: 'E-mail et mot de passe',
+  'google.com': 'Google',
+  phone: 'Téléphone (SMS)',
+  anonymous: 'Invité'
+};
+
+const describeThisDevice = () => {
+  const agent = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const os = /Android/i.test(agent) ? 'Android' : /iPhone|iPad|iPod/i.test(agent) ? 'iOS' : /Mac OS/i.test(agent) ? 'macOS' : /Windows/i.test(agent) ? 'Windows' : /Linux/i.test(agent) ? 'Linux' : 'Appareil';
+  const browser = /Edg\//.test(agent) ? 'Edge' : /OPR\//.test(agent) ? 'Opera' : /Chrome\//.test(agent) ? 'Chrome' : /Firefox\//.test(agent) ? 'Firefox' : /Safari\//.test(agent) ? 'Safari' : 'Navigateur';
+  return `${browser} · ${os}`;
+};
 
 type ProfileAction = {
   id: Exclude<ProfilePanel, null> | 'addAccount' | 'logout';
@@ -61,6 +150,9 @@ type UserSettings = {
     contacts: boolean;
     location: boolean;
     publicProfile: boolean;
+  };
+  preferences: {
+    topics: string[];
   };
 };
 
@@ -316,6 +408,9 @@ const defaultSettings: UserSettings = {
     contacts: false,
     location: false,
     publicProfile: true
+  },
+  preferences: {
+    topics: []
   }
 };
 
@@ -411,7 +506,12 @@ const mergeUserSettings = (settings?: Partial<UserSettings>): UserSettings => ({
     lightMode: settings?.app?.lightMode ?? isLightThemePreferred()
   },
   notifications: { ...defaultSettings.notifications, ...settings?.notifications },
-  privacy: { ...defaultSettings.privacy, ...settings?.privacy }
+  privacy: { ...defaultSettings.privacy, ...settings?.privacy },
+  preferences: {
+    topics: Array.isArray(settings?.preferences?.topics)
+      ? settings.preferences.topics.filter((topic): topic is string => typeof topic === 'string')
+      : []
+  }
 });
 
 const readRememberedAccounts = (): RememberedAccount[] => {
@@ -538,7 +638,20 @@ export default function ProfileScreen() {
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, profile, logout, refreshProfile } = useFirebaseAuth();
-  const { abcContents, marketProducts } = useAfriMarket();
+  const { abcContents, marketProducts, followedAuthors } = useAfriMarket();
+  const cart = useAppStore((state) => state.cart);
+  const openCheckout = useAppStore((state) => state.openCheckout);
+  const [profileTab, setProfileTab] = useState<PrivateTab>('all');
+  const [aboutExpanded, setAboutExpanded] = useState(false);
+  const [businessListOpen, setBusinessListOpen] = useState(false);
+  const [followersCount, setFollowersCount] = useState<number | null>(null);
+  const [reviewsCount, setReviewsCount] = useState(0);
+  const [buyerOrders, setBuyerOrders] = useState<ProfileOrder[]>([]);
+  const [sellerOrdersCount, setSellerOrdersCount] = useState<number | null>(null);
+  const [socialForm, setSocialForm] = useState<SocialLinks>({});
+  const [feedbackKind, setFeedbackKind] = useState<'bug' | 'feature' | 'rating'>('bug');
+  const [feedbackText, setFeedbackText] = useState('');
+  const [appRating, setAppRating] = useState(0);
   const [activePanel, setActivePanel] = useState<ProfilePanel>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
@@ -585,17 +698,94 @@ export default function ProfileScreen() {
   const publicHeadline = profile?.bio || businessAccount?.serviceLabel || 'Membre de l’écosystème AfriZia.';
   const publicLocation = [profile?.city, profile?.country].filter(Boolean).join(', ');
   const isSettingsPage = location.pathname === '/settings';
+  const myContents = useMemo(() => abcContents.filter((content) => content.authorId === user?.uid), [abcContents, user?.uid]);
+  const myProducts = useMemo(() => marketProducts.filter((product) => product.authorId === user?.uid), [marketProducts, user?.uid]);
+  const totalLikes = myContents.reduce((total, content) => total + Number(content.likesCount || 0), 0);
+  const totalVideoViews = myContents.reduce((total, content) => total + Number(content.viewsCount || 0), 0);
+  const afriziaNumber = getAfriZiaNumber(user?.uid);
+  const isVerified = profile?.kycStatus === 'verified' || ownedBusinessAccounts.some((account) => account.kycStatus === 'verified');
+  const favoriteContents = useMemo(() => {
+    try {
+      const stored = JSON.parse(window.localStorage.getItem(`afrisell:abc-favorites:${user?.uid || 'guest'}`) || '{}') as Record<string, boolean>;
+      return abcContents.filter((content) => stored[content.id]);
+    } catch {
+      return [];
+    }
+  }, [abcContents, user?.uid, profileTab]);
+  const orderShortcuts = [
+    { id: 'pending', label: 'Paiement en attente', icon: <CreditCard size={18} />, tone: 'bg-[#FFE7C2] text-[#9A5B00]', count: buyerOrders.filter((order) => PENDING_PAYMENT_STATUSES.includes(order.status || '')).length },
+    { id: 'to_ship', label: 'En attente d’expédition', icon: <Package size={18} />, tone: 'bg-[#D8F5DF] text-[#0B7A2C]', count: buyerOrders.filter((order) => order.status === 'paid' || order.status === 'preparing').length },
+    { id: 'delivering', label: 'Expédiées', icon: <Truck size={18} />, tone: 'bg-[#DCEBFF] text-[#1D5FB8]', count: buyerOrders.filter((order) => order.status === 'delivering').length },
+    { id: 'refund', label: 'Remboursement', icon: <RotateCcw size={18} />, tone: 'bg-[#FFE0DA] text-[#B4321D]', count: buyerOrders.filter((order) => REFUND_STATUSES.includes(order.status || '') || REFUND_STATUSES.includes(order.paymentStatus || '')).length },
+    { id: 'completed', label: 'En attente d’évaluation', icon: <Star size={18} />, tone: 'bg-[#FFF3C4] text-[#8A6A00]', count: buyerOrders.filter((order) => order.status === 'completed').length }
+  ];
+  const financeShortcuts: { id: string; label: string; icon: ReactNode; tone: string; action: () => void; badge?: number }[] = [
+    { id: 'coupons', label: 'Coupons & crédits', icon: <TicketPercent size={18} />, tone: 'bg-[#FFE0DA] text-[#B4321D]', action: () => navigate('/promos') },
+    {
+      id: 'cart',
+      label: 'Panier',
+      icon: <ShoppingCart size={18} />,
+      tone: 'bg-[#D8F5DF] text-[#0B7A2C]',
+      badge: cart.length,
+      action: () => {
+        if (!cart.length) {
+          showFlash('Ton panier est vide pour le moment.', 'info');
+          return;
+        }
+        openCheckout(cart[0]);
+      }
+    },
+    { id: 'invoices', label: 'Factures & reçus', icon: <Receipt size={18} />, tone: 'bg-[#E7ECEA] text-[#2E4A3A]', action: () => navigate('/market/orders?view=invoices') },
+    { id: 'cards', label: 'Cartes & comptes', icon: <CreditCard size={18} />, tone: 'bg-[#FFF3C4] text-[#8A6A00]', action: () => navigate('/wallet') },
+    { id: 'wallet', label: 'Mon Wallet', icon: <Wallet size={18} />, tone: 'bg-[#0B3D1F] text-[#8df4a6]', action: () => navigate('/wallet') }
+  ];
+  const serviceShortcuts: { id: string; label: string; icon: ReactNode; tone: string; action: () => void }[] = [
+    { id: 'support', label: 'Service client', icon: <Headphones size={18} />, tone: 'bg-[#D8F5DF] text-[#0B7A2C]', action: () => openPanel('support') },
+    { id: 'tickets', label: 'Achat billets', icon: <Ticket size={18} />, tone: 'bg-[#FFF3C4] text-[#8A6A00]', action: () => navigate('/safari') },
+    { id: 'address', label: 'Adresse de réception', icon: <MapPin size={18} />, tone: 'bg-[#FFE0DA] text-[#B4321D]', action: () => openPanel('profile') },
+    { id: 'tax', label: 'Info. fiscales', icon: <FileText size={18} />, tone: 'bg-[#E7ECEA] text-[#2E4A3A]', action: () => showComingSoon('Informations fiscales') },
+    { id: 'subscriptions', label: 'Mes abonnements', icon: <Repeat size={18} />, tone: 'bg-[#D8F5DF] text-[#0B7A2C]', action: () => showComingSoon('Mes abonnements') }
+  ];
 
   useEffect(() => {
     const panel = searchParams.get('panel');
-    if (panel === 'profile' || panel === 'business' || panel === 'settings' || panel === 'account' || panel === 'app' || panel === 'notifications' || panel === 'privacy' || panel === 'multiAccount') {
-      setActivePanel(panel);
+    if (panel && (PROFILE_PANELS as readonly string[]).includes(panel)) {
+      setActivePanel(panel as Exclude<ProfilePanel, null>);
     }
   }, [searchParams]);
 
   useEffect(() => {
     setRememberedAccounts(readRememberedAccounts());
   }, []);
+
+  // Compteurs du profil privé (lectures best-effort : un refus des règles ne bloque pas la page).
+  useEffect(() => {
+    if (!user) return undefined;
+    const stopFollowers = onValue(ref(realtimeDb, `followers/${user.uid}`), (snapshot) => {
+      setFollowersCount(snapshot.exists() ? Object.keys(snapshot.val() || {}).length : 0);
+    }, () => setFollowersCount(null));
+    const stopReviews = onValue(ref(realtimeDb, `profileReviews/${user.uid}`), (snapshot) => {
+      setReviewsCount(snapshot.exists() ? Object.keys(snapshot.val() || {}).length : 0);
+    }, () => setReviewsCount(0));
+    const stopBuyerOrders = onValue(query(ref(realtimeDb, 'orders'), orderByChild('buyerId'), equalTo(user.uid)), (snapshot) => {
+      const data = snapshot.val() as Record<string, ProfileOrder> | null;
+      setBuyerOrders(Object.entries(data || {}).map(([id, order]) => ({ ...order, id })));
+    }, () => setBuyerOrders([]));
+    const stopSellerOrders = onValue(query(ref(realtimeDb, 'orders'), orderByChild('sellerId'), equalTo(user.uid)), (snapshot) => {
+      setSellerOrdersCount(snapshot.exists() ? Object.keys(snapshot.val() || {}).length : 0);
+    }, () => setSellerOrdersCount(null));
+
+    return () => {
+      stopFollowers();
+      stopReviews();
+      stopBuyerOrders();
+      stopSellerOrders();
+    };
+  }, [user?.uid]);
+
+  useEffect(() => {
+    setSocialForm({ ...(profile?.socialLinks || {}) });
+  }, [profile?.updatedAt, user?.uid]);
 
   const rememberCurrentAccount = () => {
     if (!user) return readRememberedAccounts();
@@ -968,6 +1158,160 @@ export default function ProfileScreen() {
     updateSettings('app', { lightMode: checked }, checked ? 'Mode clair activé.' : 'Mode sombre activé.');
   };
 
+  const saveSocialLinks = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user) return;
+
+    const cleaned: SocialLinks = {};
+    for (const network of SOCIAL_NETWORKS) {
+      const value = String(socialForm[network.id] || '').trim();
+      if (!value) continue;
+      if (!toSocialURL(network.id, value)) {
+        setStatus(`Le lien ${network.label} n’est pas valide.`);
+        return;
+      }
+      cleaned[network.id] = value.slice(0, 160);
+    }
+
+    setBusy(true);
+    setStatus('Enregistrement des liens...');
+    try {
+      await set(ref(realtimeDb, `users/${user.uid}/socialLinks`), Object.keys(cleaned).length ? cleaned : null);
+      await update(ref(realtimeDb, `users/${user.uid}`), { updatedAt: serverTimestamp() });
+      await refreshProfile();
+      setStatus('Liens enregistrés. Ils apparaissent sur ton profil public.');
+    } catch (error) {
+      console.error('Liens réseaux sociaux impossibles:', error);
+      setStatus("Impossible d'enregistrer les liens pour le moment.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleTopic = (topic: string) => {
+    const current = settings.preferences.topics;
+    const topics = current.includes(topic) ? current.filter((item) => item !== topic) : [...current, topic];
+    void persistSettings({ ...settings, preferences: { ...settings.preferences, topics } }, 'Sujets préférés enregistrés.');
+  };
+
+  const sendFeedback = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user) return;
+    const text = feedbackText.trim();
+    if (feedbackKind === 'rating' ? !appRating : text.length < 5) {
+      setStatus(feedbackKind === 'rating' ? 'Choisis une note de 1 à 5 étoiles.' : 'Décris ta demande en quelques mots.');
+      return;
+    }
+
+    setBusy(true);
+    setStatus('Envoi...');
+    try {
+      const feedbackRef = push(ref(realtimeDb, 'appFeedback'));
+      await set(feedbackRef, {
+        id: feedbackRef.key,
+        uid: user.uid,
+        kind: feedbackKind,
+        rating: feedbackKind === 'rating' ? appRating : null,
+        text: text.slice(0, 2000),
+        device: describeThisDevice(),
+        path: location.pathname,
+        createdAt: Date.now()
+      });
+      setFeedbackText('');
+      setAppRating(0);
+      setStatus(feedbackKind === 'bug' ? 'Merci ! Le bug a été transmis à l’équipe AfriZia.' : feedbackKind === 'feature' ? 'Merci ! Ta proposition a été transmise.' : 'Merci pour ta note !');
+    } catch (error) {
+      console.error('Retour utilisateur impossible:', error);
+      setStatus('Envoi impossible pour le moment. Réessaie plus tard.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const copyAfriZiaNumber = async () => {
+    try {
+      await navigator.clipboard.writeText(afriziaNumber.replace(/\s/g, ''));
+      showFlash('N° AfriZia copié.', 'success');
+    } catch {
+      showFlash('Copie impossible.', 'error');
+    }
+  };
+
+  const copyMyProfileLink = async () => {
+    if (!user) return;
+    try {
+      await copyShareLink(`/u/${user.uid}`);
+      showFlash('Lien du profil public copié.', 'success');
+    } catch {
+      showFlash('Copie du lien impossible.', 'error');
+    }
+  };
+
+  const extraSettingGroups: { title: string; items: ExtraSettingItem[] }[] = [
+    {
+      title: 'Activité & monétisation',
+      items: [
+        { id: 'ambassador', title: 'Devenir ambassadeur', description: 'Représenter AfriZia et gagner des récompenses.', icon: <Megaphone size={19} />, action: () => showComingSoon('Devenir ambassadeur') },
+        { id: 'monetization', title: 'Monétisation', description: 'Revenus de tes contenus, lives et affiliations.', icon: <BadgeDollarSign size={19} />, action: () => showComingSoon('Monétisation') },
+        { id: 'badge', title: 'Badge de certification', description: isVerified ? 'Ton profil est vérifié.' : 'Vérifie ton identité pour obtenir le badge.', icon: <Award size={19} />, action: () => navigate('/kyc') },
+        { id: 'purchases', title: 'Mes achats', description: 'Commandes, suivis et factures.', icon: <ShoppingBag size={19} />, action: () => navigate('/market/orders?view=purchases') }
+      ]
+    },
+    {
+      title: 'Profil & préférences',
+      items: [
+        { id: 'social', title: 'Liens réseaux sociaux & messagerie', description: 'WhatsApp, Facebook, TikTok, Telegram, YouTube, X...', icon: <Link2 size={19} />, action: () => openPanel('social') },
+        { id: 'topics', title: 'Mes sujets préférés', description: settings.preferences.topics.length ? `${settings.preferences.topics.length} sujet(s) choisi(s)` : 'Choisis ce que tu veux voir en priorité.', icon: <Tags size={19} />, action: () => openPanel('topics') },
+        { id: 'blocked', title: 'Comptes bloqués', description: 'Gérer les comptes que tu as bloqués.', icon: <UserX size={19} />, action: () => showComingSoon('Comptes bloqués') }
+      ]
+    },
+    {
+      title: 'Sécurité',
+      items: [
+        { id: 'devices', title: 'Appareils connectés', description: describeThisDevice(), icon: <Smartphone size={19} />, action: () => openPanel('security') },
+        { id: 'auth', title: 'Authentification', description: 'Méthodes de connexion, code PIN et biométrie.', icon: <KeyRound size={19} />, action: () => openPanel('security') },
+        { id: 'sanctions', title: 'Sanctions & contestations', description: profile?.status === 'suspended' ? 'Compte suspendu : voir le détail.' : 'Aucune sanction sur ton compte.', icon: <Gavel size={19} />, action: () => openPanel('security') },
+        { id: 'child', title: 'Sécurité des enfants', description: 'Protection des mineurs et signalements.', icon: <Baby size={19} />, action: () => showComingSoon('Sécurité des enfants') }
+      ]
+    },
+    {
+      title: 'Support',
+      items: [
+        { id: 'help', title: 'Centre d’aide', description: 'Guides et réponses aux questions fréquentes.', icon: <LifeBuoy size={19} />, action: () => showComingSoon('Centre d’aide') },
+        { id: 'bug', title: 'Signaler un bug', description: 'Un problème dans l’app ? Dis-le-nous.', icon: <Bug size={19} />, action: () => { setFeedbackKind('bug'); openPanel('support'); } },
+        { id: 'feature', title: 'Proposer une fonctionnalité', description: 'Une idée pour améliorer AfriZia.', icon: <Lightbulb size={19} />, action: () => { setFeedbackKind('feature'); openPanel('support'); } },
+        { id: 'rate', title: 'Évaluer AfriZia', description: 'Donne une note à l’application.', icon: <Star size={19} />, action: () => { setFeedbackKind('rating'); openPanel('support'); } }
+      ]
+    }
+  ];
+
+  const renderExtraSettingGroups = () => (
+    <div className="mt-5 space-y-5">
+      {extraSettingGroups.map((group) => (
+        <div key={group.title}>
+          <p className="mb-2 px-1 text-[10px] font-black uppercase tracking-[0.2em] text-white/45">{group.title}</p>
+          <div className="space-y-2">
+            {group.items.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={item.action}
+                className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left text-white active:scale-[0.99]"
+              >
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#15EA3E]/10 text-[#15EA3E]">{item.icon}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-black text-white">{item.title}</span>
+                  <span className="mt-0.5 block line-clamp-1 text-[11px] font-semibold text-white/42">{item.description}</span>
+                </span>
+                <ChevronRight size={15} className="shrink-0 text-white/25" />
+              </button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div className="profile-private relative min-h-full overflow-y-auto bg-black pb-8 text-white scrollbar-hide">
       {isSettingsPage ? (
@@ -1014,7 +1358,7 @@ export default function ProfileScreen() {
           )}
 
           <section className="mt-5 space-y-2.5">
-            {settingsSections.map((item) => (
+            {settingsSections.filter((item) => item.id !== 'logout').map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -1037,67 +1381,81 @@ export default function ProfileScreen() {
                 <AfriZiaIcon name="arrow" size={15} className={item.danger ? 'text-red-200/60' : 'text-white/25'} />
               </button>
             ))}
+            {renderExtraSettingGroups()}
+            <button
+              type="button"
+              onClick={() => openPanel('logout')}
+              className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-left text-red-100 active:scale-[0.99]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-500/10 text-red-200">
+                <AfriZiaIcon name="logout" size={20} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black text-white">Déconnexion</span>
+                <span className="mt-0.5 block line-clamp-1 text-[11px] font-semibold text-white/42">Couper la session active sur cet appareil.</span>
+              </span>
+            </button>
           </section>
         </main>
       ) : (
       <>
       <header className="profile-private-header absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 pt-4">
-        <div className="h-10 w-10" />
-        <p className="rounded-full border border-white/10 bg-black/35 px-3 py-2 text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E] backdrop-blur-xl">Mon profil</p>
-        <div className="h-10 w-10" />
+        <button type="button" onClick={() => navigate('/settings')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-xl" aria-label="Menu et réglages">
+          <Menu size={18} />
+        </button>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={() => openPanel('profile')} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-xl" aria-label="Modifier le profil">
+            <Pencil size={16} />
+          </button>
+          <Link to={`/u/${user?.uid || ''}`} className="flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/35 text-white backdrop-blur-xl" aria-label="Voir mon profil public">
+            <Eye size={17} />
+          </Link>
+          <button type="button" onClick={() => navigate('/settings')} className="flex h-10 w-10 items-center justify-center rounded-full bg-[#15EA3E] text-black" aria-label="Réglages">
+            <Settings size={17} />
+          </button>
+        </div>
       </header>
 
       <section className="profile-private-hero relative overflow-hidden border-b border-white/10 bg-[#050805]">
-        <div className="relative h-48">
+        <div className="relative h-40">
           <img src={coverImage} alt="" className="h-full w-full object-cover" />
-          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.08),rgba(0,0,0,0.86))]" />
+          <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.20),rgba(0,0,0,0.86))]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_12%,rgba(21,234,62,0.32),transparent_34%)]" />
         </div>
 
         <div className="relative -mt-14 px-4 pb-5">
-          <div className="flex items-end justify-between gap-3">
-            <div className="relative h-28 w-28 overflow-hidden rounded-[2rem] border-4 border-black bg-[#071007] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
+          <div className="relative h-24 w-24">
+            <div className="h-24 w-24 overflow-hidden rounded-[1.6rem] border-4 border-black bg-[#071007] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
               <img src={photoURL} alt={displayName} className="h-full w-full object-cover" />
             </div>
-            <div className="mb-2 flex items-center gap-2">
-              <Link
-                to={`/u/${user?.uid || ''}`}
-                className="profile-hero-action flex h-11 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.08] px-4 text-[10px] font-black uppercase tracking-widest text-white"
-              >
-                Voir public
-              </Link>
-            </div>
+            {isVerified && (
+              <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-black bg-[#15EA3E] text-black" title="Profil vérifié">
+                <BadgeCheck size={15} />
+              </span>
+            )}
           </div>
 
           <div className="mt-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-[#15EA3E] px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-black">
-                {publicRole}
-              </span>
-              {businessAccount?.status && (
-                <span className="rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[9px] font-black uppercase tracking-wider text-white/62">
-                  {businessAccount.status}
-                </span>
-              )}
-            </div>
-            <h1 className="mt-2 text-[1.9rem] font-black leading-none text-white">{displayName}</h1>
-            <p className="mt-1 text-xs font-semibold text-white/42">{email}</p>
-            <p className="mt-2 max-w-[94%] text-sm font-semibold leading-relaxed text-white/60">{publicHeadline}</p>
-            {publicLocation && (
-              <p className="mt-2 text-[11px] font-black uppercase tracking-wider text-[#15EA3E]">{publicLocation}</p>
-            )}
+            <h1 className="flex items-center gap-1.5 text-[1.6rem] font-black leading-none text-white">
+              <span className="truncate">{displayName}</span>
+              {isVerified && <BadgeCheck size={18} className="shrink-0 text-[#15EA3E]" />}
+            </h1>
+            <button type="button" onClick={() => void copyAfriZiaNumber()} className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-black text-white/75">
+              N° AfriZia : {afriziaNumber}
+              <Copy size={11} />
+            </button>
           </div>
 
           <div className="mt-4 grid grid-cols-4 gap-2">
             {[
-              { value: authorContents.length, label: 'ABC' },
-              { value: authorProducts.length, label: 'Market' },
-              { value: ownedBusinessAccounts.length, label: 'Apps' },
-              { value: profile?.kycStatus === 'verified' ? 'OK' : 'ID', label: 'KYC' }
+              { value: followersCount === null ? '—' : formatCompactCount(followersCount), label: 'abonnés' },
+              { value: formatCompactCount(Object.keys(followedAuthors).length), label: 'suivis' },
+              { value: formatCompactCount(totalLikes), label: 'likes' },
+              { value: formatCompactCount(myContents.length + myProducts.length), label: 'publications' }
             ].map((stat) => (
-              <div key={stat.label} className="profile-hero-stat rounded-2xl border border-white/10 bg-white/[0.055] px-2 py-3 text-center">
+              <div key={stat.label} className="profile-hero-stat rounded-2xl border border-white/10 bg-white/[0.055] px-1 py-2.5 text-center">
                 <p className="text-base font-black text-white">{stat.value}</p>
-                <p className="mt-0.5 text-[8px] font-black uppercase tracking-wider text-white/38">{stat.label}</p>
+                <p className="mt-0.5 text-[9px] font-bold text-white/45">{stat.label}</p>
               </div>
             ))}
           </div>
@@ -1105,34 +1463,284 @@ export default function ProfileScreen() {
       </section>
 
       <div className="profile-private-content px-4">
-        {ownedBusinessAccounts.length > 0 && (
-          <section className="mt-5">
-            <h2 className="mb-3 text-xs font-black uppercase tracking-[0.2em] text-white/52">Comptes business</h2>
-            <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-hide">
+        <section className="profile-private-action-card mt-4 rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
+          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-white/50">Mon espace business</p>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Link to={`/business${businessAccount?.categoryId ? `?account=${businessAccount.categoryId}` : ''}`} className="profile-dark-tile flex flex-col items-center gap-1.5 rounded-2xl bg-[#0B3D1F] px-2 py-3 text-center text-[11px] font-black text-white">
+              <LayoutDashboard size={20} className="text-[#8df4a6]" />
+              <span className="text-white">Tableau de bord</span>
+            </Link>
+            <Link to="/chat?space=village" className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#D8F5DF] px-2 py-3 text-center text-[11px] font-black text-[#0B5A22]">
+              <Users size={20} />
+              Mes villages
+            </Link>
+            <Link to={`/u/${user?.uid || ''}?sheet=card`} className="flex flex-col items-center gap-1.5 rounded-2xl bg-[#FFE7C2] px-2 py-3 text-center text-[11px] font-black text-[#7A4A00]">
+              <IdCard size={20} />
+              Carte de visite
+            </Link>
+          </div>
+
+          <div className="mt-4">
+            <span className="inline-flex rounded-full border border-[#15EA3E]/40 px-3 py-1 text-[11px] font-black text-[#15EA3E]">À propos</span>
+            <p className={cn('mt-2 text-[12px] font-medium leading-relaxed text-white/75', !aboutExpanded && 'line-clamp-3')}>{publicHeadline}</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              {publicLocation ? <span className="flex items-center gap-1 text-[10px] font-bold text-white/45"><MapPin size={11} />{publicLocation}</span> : <span />}
+              {publicHeadline.length > 140 ? (
+                <button type="button" onClick={() => setAboutExpanded((current) => !current)} className="text-[11px] font-black text-[#15EA3E]">
+                  {aboutExpanded ? 'Voir moins' : 'Voir +'}
+                </button>
+              ) : (
+                <button type="button" onClick={() => openPanel('profile')} className="text-[11px] font-black text-[#15EA3E]">Modifier</button>
+              )}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setBusinessListOpen((current) => !current)}
+            aria-expanded={businessListOpen}
+            className="mt-4 flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-left text-[12px] font-black text-white"
+          >
+            <AfriZiaIcon name="work" size={16} className="text-[#15EA3E]" />
+            <span className="flex-1">Mes comptes business</span>
+            <span className="text-[10px] font-bold text-white/45">{ownedBusinessAccounts.length}</span>
+            <ChevronDown size={15} className={cn('transition-transform', businessListOpen && 'rotate-180')} />
+          </button>
+          {businessListOpen && (
+            <div className="mt-2 space-y-2">
               {ownedBusinessAccounts.map((account) => (
-                <Link key={account.categoryId} to={`/business?account=${account.categoryId}`} className="profile-private-business-card w-[190px] shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-3 active:scale-[0.99]">
+                <Link key={account.categoryId} to={`/business?account=${account.categoryId}`} className="profile-private-business-card block rounded-2xl border border-white/10 bg-white/[0.04] p-3 active:scale-[0.99]">
                   <p className="truncate text-sm font-black">{account.categoryLabel}</p>
                   <p className="mt-1 line-clamp-2 text-[11px] font-semibold leading-relaxed text-white/45">
                     {account.serviceLabel} - {account.segmentLabel}
                   </p>
                 </Link>
               ))}
+              <button type="button" onClick={() => openPanel('business')} className="w-full rounded-2xl border border-dashed border-white/20 py-2.5 text-[11px] font-black text-[#15EA3E]">
+                + Ajouter un compte business
+              </button>
             </div>
+          )}
+
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <Link to="/profile/contents" className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFE0DA] py-2 text-[11px] font-black text-[#B4321D]">
+              <Play size={13} className="fill-current" /> {myContents.length} vidéos
+            </Link>
+            <Link to="/profile/storefronts" className="flex items-center justify-center gap-1.5 rounded-xl bg-[#FFF3C4] py-2 text-[11px] font-black text-[#7A5A00]">
+              <Package size={13} /> {myProducts.length} produits
+            </Link>
+            <Link to={`/u/${user?.uid || ''}`} className="flex items-center justify-center gap-1.5 rounded-xl bg-[#D8F5DF] py-2 text-[11px] font-black text-[#0B5A22]">
+              <ShieldCheck size={13} /> {reviewsCount} missions
+            </Link>
+          </div>
+        </section>
+
+        <section className="profile-private-action-card mt-3 rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-white">Mes commandes</h2>
+            <Link to="/market/orders?view=purchases" className="flex items-center gap-0.5 text-[11px] font-black text-[#15EA3E]">Voir tout <ChevronRight size={13} /></Link>
+          </div>
+          <div className="mt-3 grid grid-cols-5 gap-1">
+            {orderShortcuts.map((item) => (
+              <Link key={item.id} to={`/market/orders?view=purchases&status=${item.id}`} className="flex flex-col items-center gap-1 text-center">
+                <span className={cn('relative flex h-11 w-11 items-center justify-center rounded-2xl', item.tone)}>
+                  {item.icon}
+                  {item.count > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5484D] px-1 text-[9px] font-black text-white">{item.count}</span>
+                  )}
+                </span>
+                <span className="text-[9.5px] font-bold leading-tight text-white/70">{item.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        <section className="profile-private-action-card mt-3 rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-white">Paiements & Finances</h2>
+            <Link to="/wallet" className="rounded-full border border-[#15EA3E]/40 px-2.5 py-1 text-[10px] font-black text-[#15EA3E]">ZikPay</Link>
+          </div>
+          <div className="mt-3 grid grid-cols-5 gap-1">
+            {financeShortcuts.map((item) => (
+              <button key={item.id} type="button" onClick={item.action} className="flex flex-col items-center gap-1 text-center">
+                <span className={cn('relative flex h-11 w-11 items-center justify-center rounded-2xl', item.tone)}>
+                  {item.icon}
+                  {Boolean(item.badge) && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E5484D] px-1 text-[9px] font-black text-white">{item.badge}</span>
+                  )}
+                </span>
+                <span className="text-[9.5px] font-bold leading-tight text-white/70">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="profile-private-action-card mt-3 rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-black text-white">Plus de services</h2>
+            <Link to="/apps" className="flex items-center gap-0.5 text-[11px] font-black text-[#15EA3E]">Voir tout <ChevronRight size={13} /></Link>
+          </div>
+          <div className="mt-3 grid grid-cols-5 gap-1">
+            {serviceShortcuts.map((item) => (
+              <button key={item.id} type="button" onClick={item.action} className="flex flex-col items-center gap-1 text-center">
+                <span className={cn('flex h-11 w-11 items-center justify-center rounded-2xl', item.tone)}>{item.icon}</span>
+                <span className="text-[9.5px] font-bold leading-tight text-white/70">{item.label}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <nav className="mt-5 flex gap-4 overflow-x-auto border-b border-white/10 scrollbar-hide" role="tablist">
+          {([
+            ['all', 'Tous'],
+            ['ziktok', 'ZikTok'],
+            ['vitrines', 'Vitrines'],
+            ['favoris', 'Favoris'],
+            ['historique', 'Historique'],
+            ['archives', 'Archives']
+          ] as [PrivateTab, string][]).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={profileTab === id}
+              onClick={() => setProfileTab(id)}
+              className={cn('shrink-0 border-b-2 pb-2 text-[12px] font-black', profileTab === id ? 'border-[#15EA3E] text-white' : 'border-transparent text-white/45')}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+
+        {profileTab === 'all' && (
+          <>
+            <h2 className="mt-4 text-base font-black text-white">Flux contenus & produits</h2>
+            <section className="profile-zando-card mt-3 overflow-hidden rounded-[1.35rem] bg-[#0B3D1F] p-4 text-white">
+              <div className="flex items-center gap-3">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F59E0B]">
+                  <img src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-base font-black">Ma vitrine Zando</p>
+                  <p className="text-[11px] font-semibold opacity-70">{myProducts.length} produit{myProducts.length > 1 ? 's' : ''} en ligne</p>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {[
+                  { value: sellerOrdersCount === null ? '—' : formatCompactCount(sellerOrdersCount), label: 'commandes' },
+                  { value: formatCompactCount(totalVideoViews), label: 'vues vidéos' },
+                  { value: formatCompactCount(myProducts.length), label: 'produits' }
+                ].map((stat) => (
+                  <div key={stat.label} className="rounded-2xl bg-black/25 px-2 py-2.5">
+                    <p className="text-lg font-black">{stat.value}</p>
+                    <p className="text-[10px] font-semibold opacity-70">{stat.label}</p>
+                  </div>
+                ))}
+              </div>
+              <button type="button" onClick={() => navigate('/promos')} className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl bg-[#F5B731] py-3 text-xs font-black text-[#2B1A00]">
+                <Rocket size={15} /> Booster ma vitrine
+              </button>
+            </section>
+          </>
+        )}
+
+        {(profileTab === 'all' || profileTab === 'ziktok') && (
+          <section className="mt-5">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-base font-black text-white"><Play size={15} className="fill-current text-[#15EA3E]" /> Mes vidéos ZikTok</h2>
+              <Link to="/profile/contents" className="text-[11px] font-black text-[#15EA3E]">Voir tout</Link>
+            </div>
+            {myContents.length ? (
+              <div className={cn('mt-3 gap-2', profileTab === 'all' ? 'flex overflow-x-auto scrollbar-hide' : 'grid grid-cols-3')}>
+                {(profileTab === 'all' ? myContents.slice(0, 6) : myContents).map((content) => (
+                  <Link key={content.id} to={`/feed?post=${content.id}`} className={cn('profile-public-content-card relative aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]', profileTab === 'all' && 'w-[31%] shrink-0')}>
+                    <img src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
+                    <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(0,0,0,0.88))]" />
+                    <div className="absolute inset-x-0 bottom-0 p-2">
+                      <p className="line-clamp-2 text-[10px] font-black leading-tight text-white">{content.title || content.description}</p>
+                      <p className="mt-0.5 flex items-center gap-1 text-[9px] font-bold text-white/80"><Eye size={10} /> {formatCompactCount(content.viewsCount)} vues</p>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <Link to="/create?intent=media" className="mt-3 block rounded-2xl border border-dashed border-white/20 p-4 text-center text-[11px] font-black text-[#15EA3E]">+ Publier ma première vidéo</Link>
+            )}
           </section>
         )}
 
-        <section className="mt-5 grid grid-cols-2 gap-3">
-          <Link to="/profile/contents" className="profile-private-action-card rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
-            <AfriZiaIcon name="video" size={20} className="text-[#15EA3E]" />
-            <p className="mt-3 text-sm font-black">Mes contenus</p>
-            <p className="mt-1 text-[11px] font-semibold text-white/42">ABC, posts et vidéos.</p>
+        {(profileTab === 'all' || profileTab === 'vitrines') && (
+          <section className="mt-5">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-base font-black text-white"><ShoppingBag size={15} className="text-[#F5B731]" /> Mes produits</h2>
+              <Link to="/profile/storefronts" className="text-[11px] font-black text-[#15EA3E]">Voir tout</Link>
+            </div>
+            {myProducts.length ? (
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {(profileTab === 'all' ? myProducts.slice(0, 4) : myProducts).map((product) => {
+                  const promo = product.salePrice && product.regularPrice && product.salePrice < product.regularPrice
+                    ? Math.round((1 - product.salePrice / product.regularPrice) * 100)
+                    : 0;
+                  return (
+                    <Link key={product.id} to={`/market/${product.id}`} className="profile-private-business-card relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
+                      <img src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-28 w-full object-cover" loading="lazy" />
+                      {promo > 0 && <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#B4321D]">-{promo} %</span>}
+                      <div className="p-2.5">
+                        <p className="line-clamp-2 text-xs font-black leading-snug text-white">{product.title}</p>
+                        <p className="mt-0.5 text-[10px] font-semibold text-white/45">{formatCompactCount(product.buyersCount)} vendus</p>
+                        <p className="mt-1 text-sm font-black text-[#15EA3E]">{formatMarketPrice(product.salePrice || product.price, product.currency)}</p>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : (
+              <Link to="/create?intent=product&module=market" className="mt-3 block rounded-2xl border border-dashed border-white/20 p-4 text-center text-[11px] font-black text-[#15EA3E]">+ Ajouter mon premier produit</Link>
+            )}
+          </section>
+        )}
+
+        {profileTab === 'favoris' && (
+          <section className="mt-4">
+            {favoriteContents.length ? (
+              <div className="grid grid-cols-3 gap-2">
+                {favoriteContents.map((content) => (
+                  <Link key={content.id} to={`/feed?post=${content.id}`} className="profile-public-content-card relative aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]">
+                    <img src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
+                    <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(0,0,0,0.88))]" />
+                    <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2 text-[10px] font-black leading-tight text-white">{content.title || content.description}</p>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <div className="py-8 text-center">
+                <Heart size={26} className="mx-auto text-white/30" />
+                <p className="mt-2 text-[12px] font-semibold text-white/50">Ajoute des vidéos ZikTok à tes favoris pour les retrouver ici.</p>
+              </div>
+            )}
+          </section>
+        )}
+
+        {(profileTab === 'historique' || profileTab === 'archives') && (
+          <div className="py-8 text-center">
+            {profileTab === 'historique' ? <History size={26} className="mx-auto text-white/30" /> : <Archive size={26} className="mx-auto text-white/30" />}
+            <p className="mt-2 text-[12px] font-black text-white">{profileTab === 'historique' ? 'Historique' : 'Archives'}</p>
+            <p className="mt-1 text-[11px] font-semibold text-white/50">Cette fonctionnalité sera bientôt disponible.</p>
+            {profileTab === 'historique' && (
+              <Link to="/market/orders?view=purchases" className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#15EA3E] px-4 py-2 text-[10px] font-black uppercase text-black"><Clock size={13} /> Voir mes achats</Link>
+            )}
+          </div>
+        )}
+
+        {profileTab === 'all' && (
+          <Link to="/profile/contents" className="mt-5 flex items-center justify-center gap-1.5 rounded-2xl border border-white/10 py-3 text-xs font-black text-white">
+            Voir plus de contenus <ChevronDown size={14} />
           </Link>
-          <Link to="/profile/storefronts" className="profile-private-action-card rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-4">
-            <AfriZiaIcon name="market" size={20} className="text-[#15EA3E]" />
-            <p className="mt-3 text-sm font-black">Mes vitrines</p>
-            <p className="mt-1 text-[11px] font-semibold text-white/42">Produits et services.</p>
-          </Link>
-        </section>
+        )}
+
+        <button type="button" onClick={() => void copyMyProfileLink()} className="mt-3 flex w-full items-center justify-center gap-1.5 py-2 text-[11px] font-bold text-white/45">
+          <Copy size={12} /> Copier le lien de mon profil public
+        </button>
       </div>
       </>
       )}
@@ -1285,7 +1893,7 @@ export default function ProfileScreen() {
                 </div>
               </Link>
             )}
-            {settingsSections.map((item) => (
+            {settingsSections.filter((item) => item.id !== 'logout').map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -1308,6 +1916,20 @@ export default function ProfileScreen() {
                 <AfriZiaIcon name="arrow" size={15} className={item.danger ? 'text-red-200/60' : 'text-white/25'} />
               </button>
             ))}
+            {renderExtraSettingGroups()}
+            <button
+              type="button"
+              onClick={() => openPanel('logout')}
+              className="mt-5 flex w-full items-center gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-left text-red-100 active:scale-[0.99]"
+            >
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-red-500/10 text-red-200">
+                <AfriZiaIcon name="logout" size={20} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-black text-white">Déconnexion</span>
+                <span className="mt-0.5 block line-clamp-1 text-[11px] font-semibold text-white/42">Couper la session active sur cet appareil.</span>
+              </span>
+            </button>
           </div>
         </PanelShell>
       )}
@@ -1519,10 +2141,147 @@ export default function ProfileScreen() {
         <PanelShell title="Confidentialité" subtitle="Autorisations" busy={busy} status={status} onClose={() => setActivePanel(null)}>
           <div className="space-y-3">
             <ToggleRow title="Profil public" description="Permettre aux autres de voir ton profil." checked={settings.privacy.publicProfile} onChange={(checked) => updateSettings('privacy', { publicProfile: checked }, 'Visibilité profil mise à jour.')} />
-            <ToggleRow title="Caméra" description="Autoriser la caméra pour scan, vidéo et photo." checked={settings.privacy.camera} onChange={requestCamera} />
+            <ToggleRow title="Caméra" description="Autoriser la caméra pour scan, vidéo et photo." checked={settings.privacy.caméra} onChange={requestCamera} />
             <ToggleRow title="Localisation" description="Aider à proposer ville, livraison et offres proches." checked={settings.privacy.location} onChange={requestLocation} />
             <ToggleRow title="Contacts" description="Garder ton choix pour les futures invitations." checked={settings.privacy.contacts} onChange={(checked) => updateSettings('privacy', { contacts: checked }, 'Preference contacts enregistree.')} />
           </div>
+        </PanelShell>
+      )}
+      {activePanel === 'social' && (
+        <PanelShell title="Réseaux sociaux & messagerie" subtitle="Profil public" busy={busy} status={status} onClose={() => setActivePanel(null)}>
+          <form onSubmit={saveSocialLinks} className="space-y-2.5">
+            <p className="text-[11px] font-semibold leading-relaxed text-white/50">Ces liens s’affichent dans « Trouvez-moi sur » de ton profil public. Laisse vide ce que tu ne veux pas montrer.</p>
+            {SOCIAL_NETWORKS.map((network) => (
+              <label key={network.id} className="block">
+                <span className="mb-1 block text-[10px] font-black uppercase tracking-wider text-white/45">{network.label}</span>
+                <input
+                  value={socialForm[network.id as SocialNetworkId] || ''}
+                  onChange={(event) => setSocialForm((current) => ({ ...current, [network.id]: event.target.value }))}
+                  placeholder={network.placeholder}
+                  inputMode={network.id === 'whatsapp' ? 'tel' : 'text'}
+                  className="h-11 w-full rounded-2xl border border-white/10 bg-white/[0.04] px-4 text-sm font-semibold outline-none focus:border-[#15EA3E]/50"
+                />
+              </label>
+            ))}
+            <button type="submit" disabled={busy} className="h-12 w-full rounded-2xl bg-[#15EA3E] text-xs font-black uppercase tracking-widest text-black disabled:bg-white/10 disabled:text-white/35">
+              Enregistrer mes liens
+            </button>
+          </form>
+        </PanelShell>
+      )}
+
+      {activePanel === 'topics' && (
+        <PanelShell title="Mes sujets préférés" subtitle="Préférences" busy={busy} status={status} onClose={() => setActivePanel(null)}>
+          <p className="text-[11px] font-semibold leading-relaxed text-white/50">Choisis les sujets qui t’intéressent : ils servent à mettre en avant les contenus et produits qui te correspondent.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {FAVORITE_TOPICS.map((topic) => {
+              const selected = settings.preferences.topics.includes(topic);
+              return (
+                <button
+                  key={topic}
+                  type="button"
+                  onClick={() => toggleTopic(topic)}
+                  aria-pressed={selected}
+                  className={cn('rounded-full border px-3 py-2 text-[11px] font-black', selected ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/70')}
+                >
+                  {topic}
+                </button>
+              );
+            })}
+          </div>
+        </PanelShell>
+      )}
+
+      {activePanel === 'security' && (
+        <PanelShell title="Sécurité" subtitle="Compte" busy={busy} status={status} onClose={() => setActivePanel(null)}>
+          <div className="space-y-3">
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <p className="flex items-center gap-2 text-sm font-black text-white"><Smartphone size={16} className="text-[#15EA3E]" /> Appareils connectés</p>
+              <div className="mt-3 flex items-center gap-3 rounded-xl bg-black/24 p-3">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#15EA3E]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-black text-white">{describeThisDevice()}</span>
+                  <span className="block text-[10px] font-semibold text-white/45">Cet appareil · session active</span>
+                </span>
+              </div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => void handleLogout()} className="rounded-xl border border-white/10 py-2.5 text-[10px] font-black uppercase text-white/75">Déconnecter</button>
+                <button type="button" onClick={() => showComingSoon('Déconnecter les autres appareils')} className="rounded-xl border border-white/10 py-2.5 text-[10px] font-black uppercase text-white/75">Autres appareils</button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <p className="flex items-center gap-2 text-sm font-black text-white"><KeyRound size={16} className="text-[#15EA3E]" /> Authentification</p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {(profile?.providerIds?.length ? profile.providerIds : user?.providerData.map((provider) => provider.providerId) || []).map((providerId) => (
+                  <span key={providerId} className="rounded-full bg-[#15EA3E]/10 px-2.5 py-1 text-[10px] font-black text-[#15EA3E]">{providerLabels[providerId] || providerId}</span>
+                ))}
+              </div>
+              <button type="button" onClick={() => openPanel('account')} className="mt-3 w-full rounded-xl bg-[#15EA3E] py-2.5 text-[10px] font-black uppercase text-black">Code PIN & biométrie</button>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4">
+              <p className="flex items-center gap-2 text-sm font-black text-white"><Gavel size={16} className="text-[#15EA3E]" /> Sanctions & contestations</p>
+              <p className="mt-2 text-[11px] font-semibold leading-relaxed text-white/55">
+                {profile?.status === 'suspended' ? 'Ton compte est actuellement suspendu.' : 'Aucune sanction sur ton compte. Merci de respecter les règles de la communauté.'}
+              </p>
+              <button type="button" onClick={() => showComingSoon('Contester une décision')} className="mt-3 w-full rounded-xl border border-white/10 py-2.5 text-[10px] font-black uppercase text-white/75">Contester une décision</button>
+            </div>
+
+            <button type="button" onClick={() => showComingSoon('Sécurité des enfants')} className="flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-left">
+              <Baby size={16} className="text-[#15EA3E]" />
+              <span className="flex-1 text-sm font-black text-white">Sécurité des enfants</span>
+              <ChevronRight size={15} className="text-white/30" />
+            </button>
+          </div>
+        </PanelShell>
+      )}
+
+      {activePanel === 'support' && (
+        <PanelShell title="Support AfriZia" subtitle="Aide & retours" busy={busy} status={status} onClose={() => setActivePanel(null)}>
+          <div className="grid grid-cols-3 gap-2">
+            {([
+              ['bug', 'Signaler un bug', <Bug key="bug" size={16} />],
+              ['feature', 'Proposer une idée', <Lightbulb key="feature" size={16} />],
+              ['rating', 'Évaluer AfriZia', <Star key="rating" size={16} />]
+            ] as ['bug' | 'feature' | 'rating', string, ReactNode][]).map(([kind, label, icon]) => (
+              <button
+                key={kind}
+                type="button"
+                onClick={() => { setFeedbackKind(kind); setStatus(''); }}
+                className={cn('flex flex-col items-center gap-1 rounded-2xl border px-2 py-3 text-[10px] font-black', feedbackKind === kind ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/70')}
+              >
+                {icon}
+                {label}
+              </button>
+            ))}
+          </div>
+          <form onSubmit={sendFeedback} className="mt-3 space-y-3">
+            {feedbackKind === 'rating' && (
+              <div className="flex justify-center gap-1.5">
+                {[1, 2, 3, 4, 5].map((value) => (
+                  <button key={value} type="button" onClick={() => setAppRating(value)} aria-label={`${value} étoile${value > 1 ? 's' : ''}`} className="p-1">
+                    <Star size={28} className={value <= appRating ? 'fill-[#FFD84D] text-[#FFD84D]' : 'text-white/25'} />
+                  </button>
+                ))}
+              </div>
+            )}
+            <textarea
+              value={feedbackText}
+              onChange={(event) => setFeedbackText(event.target.value)}
+              rows={4}
+              placeholder={feedbackKind === 'bug' ? 'Décris le problème : écran, action, message affiché...' : feedbackKind === 'feature' ? 'Décris la fonctionnalité que tu aimerais voir...' : 'Un commentaire (facultatif)'}
+              className="w-full resize-none rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm font-semibold outline-none focus:border-[#15EA3E]/50"
+            />
+            <button type="submit" disabled={busy} className="h-12 w-full rounded-2xl bg-[#15EA3E] text-xs font-black uppercase tracking-widest text-black disabled:bg-white/10 disabled:text-white/35">
+              Envoyer
+            </button>
+          </form>
+          <button type="button" onClick={() => showComingSoon('Centre d’aide')} className="mt-3 flex w-full items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 text-left">
+            <LifeBuoy size={16} className="text-[#15EA3E]" />
+            <span className="flex-1 text-xs font-black text-white">Centre d’aide</span>
+            <ChevronRight size={15} className="text-white/30" />
+          </button>
         </PanelShell>
       )}
     </div>

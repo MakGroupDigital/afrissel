@@ -5,6 +5,28 @@ import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
 import { AfriZiaLoadingState } from '../components/AfriZiaLottie';
 import { MARKET_CATEGORIES, AfriMarketContent, formatMarketPrice, toCheckoutProduct, useAfriMarket } from '../hooks/useAfriMarket';
 import { cn } from '../lib/utils';
+import { ZANDO_ICON } from '../lib/branding';
+import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
+import { useAppStore } from '../store/useAppStore';
+import { showComingSoon, showFlash, useNotificationCenter } from '../store/useNotificationCenter';
+import {
+  Bell,
+  Boxes,
+  CheckCircle2,
+  ChevronDown,
+  Clock3,
+  FileText,
+  Headphones,
+  LayoutGrid,
+  Lightbulb,
+  MessageCircle,
+  ShieldCheck,
+  ShoppingBag,
+  ShoppingCart,
+  Truck,
+  Users,
+  WandSparkles
+} from 'lucide-react';
 
 type SortMode = 'popular' | 'newest' | 'village' | 'price';
 
@@ -91,6 +113,45 @@ const marketChannels: MarketChannel[] = [
     keywords: ['service', 'reparation', 'formation', 'location', 'event', 'restaurant', 'livraison', 'transport', 'immo'],
     subsections: ['Services proches', 'Disponible aujourd’hui', 'Pro vérifié', 'Réponse rapide']
   }
+];
+
+const zandoTools = [
+  { id: 'categories', title: 'Explorer les catégories', subtitle: 'Des milliers de produits', icon: LayoutGrid, tone: 'from-[#0E9F4F] to-[#0B7A3C]' },
+  { id: 'quote', title: 'Demander un devis', subtitle: 'Obtenez rapidement un meilleur prix', icon: FileText, tone: 'from-[#2563EB] to-[#1D4ED8]' },
+  { id: 'custom', title: 'Personnalisation rapide', subtitle: 'Produits sur mesure', icon: WandSparkles, tone: 'from-[#F59E0B] to-[#EA7A0B]' },
+  { id: 'inspiration', title: 'Inspiration', subtitle: 'Découvrez les tendances', icon: Lightbulb, tone: 'from-[#8B5CF6] to-[#6D28D9]' }
+] as const;
+
+const buyingModes = [
+  { id: 'retail', title: 'Détail', subtitle: 'À l’unité', body: 'Pour vos besoins personnels', icon: ShoppingBag },
+  { id: 'wholesale', title: 'Gros', subtitle: 'Prix en volume', body: 'Idéal pour les professionnels', icon: Boxes },
+  { id: 'village', title: 'Village d’achat', subtitle: 'Achats groupés', body: 'Achetez ensemble et payez moins', icon: Users }
+] as const;
+
+const villageReasons = [
+  'Des prix encore plus bas',
+  'Achats groupés entre membres',
+  'Soutien aux producteurs locaux',
+  'Idéal pour les communautés, associations, villages et entreprises'
+];
+
+const villageSteps = [
+  'Rejoignez un village d’achat',
+  'Invitez d’autres acheteurs',
+  'Payez moins et bénéficiez d’une livraison groupée'
+];
+
+const zandoTrustBadges = [
+  { title: 'Qualité garantie', subtitle: 'Produits vérifiés', icon: ShieldCheck },
+  { title: 'Paiement sécurisé', subtitle: '100 % sécurisé', icon: CheckCircle2 },
+  { title: 'Livraison à temps', subtitle: 'Partout en Afrique', icon: Truck },
+  { title: 'Support 24/7', subtitle: 'À votre écoute', icon: Headphones }
+];
+
+const zandoFooterColumns = [
+  { title: 'À propos', links: ['Qui sommes-nous', 'Carrières', 'Presse'] },
+  { title: 'Aide', links: ['Centre d’aide', 'Nous contacter', 'FAQ'] },
+  { title: 'Légal', links: ['Conditions d’utilisation', 'Politique de confidentialité', 'Mentions légales'] }
 ];
 
 const regionFilters = ['Toutes régions', 'Kinshasa', 'Goma', 'Lubumbashi', 'Bukavu', 'Brazzaville', 'Abidjan', 'Dakar'];
@@ -208,6 +269,14 @@ function MiniMarketCard({ product, label }: { key?: React.Key; product: AfriMark
 export default function MarketHome() {
   const { marketProducts, loading, error } = useAfriMarket();
   const navigate = useNavigate();
+  const { user, profile } = useFirebaseAuth();
+  const cart = useAppStore((state) => state.cart);
+  const openCheckout = useAppStore((state) => state.openCheckout);
+  const unreadNotifications = useNotificationCenter((state) => state.items.filter((item) => !item.read).length);
+  const [villageHowOpen, setVillageHowOpen] = useState(false);
+  const [activeBuyingMode, setActiveBuyingMode] = useState<'retail' | 'wholesale' | 'village'>('retail');
+  const categoriesRef = useRef<HTMLElement | null>(null);
+  const villagePanelRef = useRef<HTMLElement | null>(null);
   const [searchParams] = useSearchParams();
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const voiceRecognitionRef = useRef<SpeechRecognitionLike | null>(null);
@@ -424,17 +493,77 @@ export default function MarketHome() {
     setSearchStatus(`Recherche image: ${terms}`);
   };
 
+  const handleTool = (toolId: string) => {
+    if (toolId === 'categories') {
+      categoriesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    if (toolId === 'quote') {
+      showComingSoon('La demande de devis');
+      return;
+    }
+    if (toolId === 'custom') {
+      showComingSoon('La personnalisation des produits');
+      return;
+    }
+    navigate('/feed');
+  };
+
+  const chooseBuyingMode = (modeId: 'retail' | 'wholesale' | 'village') => {
+    setActiveBuyingMode(modeId);
+    if (modeId === 'village') {
+      setSortMode('village');
+      villagePanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    setActiveChannelId(modeId);
+    setActiveSubsection('Tous');
+  };
+
+  const openCart = () => {
+    if (!cart.length) {
+      showFlash('Ton panier est vide pour le moment.', 'info');
+      return;
+    }
+    openCheckout(cart[0]);
+  };
+
   return (
     <div className="market-home flex min-h-full w-full max-w-full flex-col overflow-x-hidden bg-black text-white">
       <div className="market-home-search-shell sticky top-0 z-40 bg-black/70 px-4 py-3 backdrop-blur-xl">
         <input ref={photoInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoSearch} className="hidden" />
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <Link to="/market" className="flex min-w-0 items-center gap-2">
+            <img src={ZANDO_ICON} alt="" className="h-9 w-9 shrink-0 object-contain" />
+            <span className="min-w-0">
+              <span className="block text-[19px] font-black leading-none text-[#15EA3E]">Zando</span>
+              <span className="mt-0.5 block truncate text-[9px] font-bold text-white/55">L’Afrique à portée de clic</span>
+            </span>
+          </Link>
+          <div className="flex shrink-0 items-center gap-1">
+            <Link to="/chat" className="flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Messages">
+              <MessageCircle size={19} />
+            </Link>
+            <Link to="/notifications" className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Notifications">
+              <Bell size={19} />
+              {unreadNotifications > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF6A00] px-1 text-[8px] font-black text-white">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
+            </Link>
+            <button type="button" onClick={openCart} className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Panier">
+              <ShoppingCart size={19} />
+              {cart.length > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#15EA3E] px-1 text-[8px] font-black text-black">{cart.length}</span>}
+            </button>
+            <Link to={user ? '/profile' : '/login'} className="ml-0.5 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#15EA3E]/40 bg-white/[0.05] text-[#15EA3E]" aria-label="Mon compte">
+              {profile?.photoURL ? <img src={profile.photoURL} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="profile" size={16} />}
+            </Link>
+          </div>
+        </div>
         <div className="market-search-bar flex min-w-0 items-center gap-2 rounded-[1.25rem] border border-[#15EA3E]/18 bg-[#071007]/95 p-2 shadow-[0_18px_38px_rgba(0,0,0,0.34)] transition-colors focus-within:border-[#15EA3E]/55">
             <AfriZiaIcon name="search" size={18} className="shrink-0 text-[#15EA3E]" />
             <input
               type="text"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Chercher produit, stand, fournisseur..."
+              placeholder="Rechercher un produit, fournisseur ou service..."
               className="h-9 w-full min-w-0 border-none bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/35"
             />
             <button
@@ -511,6 +640,24 @@ export default function MarketHome() {
         )}
       </div>
 
+      <section className="grid grid-cols-4 gap-2 px-4 pt-3">
+        {zandoTools.map((tool) => {
+          const Icon = tool.icon;
+          return (
+            <button
+              key={tool.id}
+              type="button"
+              onClick={() => handleTool(tool.id)}
+              className={cn('flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br px-1.5 py-2 text-center text-white shadow-[0_10px_22px_rgba(0,0,0,0.25)] active:scale-[0.97]', tool.tone)}
+              title={tool.subtitle}
+            >
+              <Icon size={19} />
+              <span className="text-[9.5px] font-black leading-tight">{tool.title}</span>
+            </button>
+          );
+        })}
+      </section>
+
       <section className="w-full max-w-full overflow-hidden px-4 pt-3">
         <div className="market-hero relative h-[250px] w-full max-w-full overflow-hidden rounded-[1.75rem] border border-[#15EA3E]/22 bg-[#071007] shadow-[0_22px_54px_rgba(0,0,0,0.36),0_0_42px_rgba(21,234,62,0.08)]">
           {bannerSlides.map((slide, index) => (
@@ -578,6 +725,95 @@ export default function MarketHome() {
         </div>
       </section>
 
+      <section className="px-4 pt-4">
+        <h2 className="zando-light-text text-[15px] font-black text-white">Choisissez votre mode d’achat</h2>
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {buyingModes.map((mode) => {
+            const Icon = mode.icon;
+            const active = activeBuyingMode === mode.id;
+            return (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => chooseBuyingMode(mode.id)}
+                className={cn(
+                  'zando-panel flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-colors',
+                  active ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-white/[0.04]'
+                )}
+              >
+                <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', mode.id === 'village' ? 'bg-amber-300/20 text-amber-300' : 'bg-[#15EA3E]/15 text-[#15EA3E]')}>
+                  <Icon size={20} />
+                </span>
+                <span className="text-[12px] font-black leading-tight text-white">{mode.title}</span>
+                <span className="text-[10px] font-bold text-[#15EA3E]">{mode.subtitle}</span>
+                <span className="text-[9px] font-semibold leading-tight text-white/50">{mode.body}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section ref={villagePanelRef} className="scroll-mt-28 px-4 pt-3">
+        <div className="zando-panel overflow-hidden rounded-[1.4rem] border border-amber-300/30 bg-[linear-gradient(135deg,rgba(251,191,36,0.10),rgba(21,234,62,0.06))] p-3.5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#15EA3E] text-black">
+              <Users size={22} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[14px] font-black text-white">Village d’achat</p>
+              <p className="text-[11px] font-bold text-white/60">Achetez ensemble et payez moins !</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setVillageHowOpen((current) => !current)}
+              className="flex shrink-0 items-center gap-1 rounded-full border border-[#15EA3E]/40 px-2.5 py-1.5 text-[10px] font-black text-[#15EA3E]"
+              aria-expanded={villageHowOpen}
+            >
+              Comment ça marche ?
+              <ChevronDown size={13} className={cn('transition-transform', villageHowOpen && 'rotate-180')} />
+            </button>
+          </div>
+          <p className="mt-3 text-[12px] font-black text-white">Pourquoi le prix village ?</p>
+          <ul className="mt-1.5 space-y-1">
+            {villageReasons.map((reason) => (
+              <li key={reason} className="flex items-start gap-2 text-[11px] font-semibold leading-snug text-white/72">
+                <CheckCircle2 size={14} className="mt-[1px] shrink-0 text-[#15EA3E]" />
+                {reason}
+              </li>
+            ))}
+          </ul>
+          {villageHowOpen && (
+            <div className="mt-3 rounded-2xl border border-white/10 bg-black/25 p-3">
+              <p className="rounded-xl bg-amber-300/15 px-3 py-2 text-[11px] font-black text-amber-200">Plus nous sommes nombreux, plus le prix baisse !</p>
+              <ol className="mt-2 space-y-1.5">
+                {villageSteps.map((step, index) => (
+                  <li key={step} className="flex items-start gap-2 text-[11px] font-semibold text-white/75">
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#15EA3E] text-[10px] font-black text-black">{index + 1}</span>
+                    {step}
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold text-white/50">
+                <Clock3 size={12} />
+                Chaque village a un objectif de membres et une date limite, affichés sur la page du produit.
+              </p>
+            </div>
+          )}
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => chooseBuyingMode('village')} className="h-10 rounded-xl border border-[#15EA3E]/40 text-[11px] font-black text-[#15EA3E]">
+              Voir les prix village
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate(user ? '/chat?space=village' : '/login', user ? undefined : { state: { next: '/chat?space=village' } })}
+              className="h-10 rounded-xl bg-[#15EA3E] text-[11px] font-black text-black"
+            >
+              Créer un village
+            </button>
+          </div>
+        </div>
+      </section>
+
       <section className="market-filter-rail scrollbar-hide flex gap-2 overflow-x-auto px-4 py-4">
         {subsectionFilters.map((subsection) => (
           <button
@@ -596,7 +832,7 @@ export default function MarketHome() {
         ))}
       </section>
 
-      <section className="market-filter-rail scrollbar-hide flex gap-2 overflow-x-auto px-4 pb-3">
+      <section ref={categoriesRef} className="market-filter-rail scrollbar-hide flex gap-2 overflow-x-auto px-4 pb-3">
         {MARKET_CATEGORIES.map((category) => (
           <button
             key={category}
@@ -762,13 +998,13 @@ export default function MarketHome() {
       {loading ? (
         <AfriZiaLoadingState label="Chargement du marché" className="min-h-[280px] flex-1 px-8" />
       ) : filteredProducts.length ? (
-        <div className="grid grid-cols-2 gap-3 p-4 pb-24">
+        <div className="grid grid-cols-2 gap-3 p-4 pb-6">
           {filteredProducts.map((product) => (
             <ProductCard key={product.id} product={toCheckoutProduct(product)} />
           ))}
         </div>
       ) : (
-        <div className="flex flex-1 flex-col items-center justify-center px-8 pb-24 text-center">
+        <div className="flex flex-1 flex-col items-center justify-center px-8 pb-6 text-center">
           <div className="flex h-16 w-16 items-center justify-center rounded-3xl border border-gray-800 bg-[#050505] text-[#15EA3E]">
             <AfriZiaIcon name="market" size={28} />
           </div>
@@ -776,11 +1012,82 @@ export default function MarketHome() {
           <p className="mt-2 text-sm leading-relaxed text-gray-500">
             Ajuste le canal, la catégorie ou la ville pour retrouver les offres disponibles.
           </p>
-          <Link to="/feed" className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-widest text-black">
-            Publier sur ABC
+          <Link to="/create/hub" className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-widest text-black">
+            Publier un produit
           </Link>
         </div>
       )}
+
+      <section className="px-4 pb-4">
+        <div className="relative overflow-hidden rounded-[1.4rem] bg-[linear-gradient(120deg,#0B6B36,#0E9F4F)] p-4 text-white">
+          <img src="/zandofy/group-five-african-american-woman-with-shopping-carts-having-fun-together-outdoor.jpg" alt="" className="absolute inset-y-0 right-0 h-full w-[46%] object-cover opacity-90 [mask-image:linear-gradient(90deg,transparent,black_35%)]" />
+          <div className="relative max-w-[60%]">
+            <h2 className="text-[15px] font-black leading-tight">Rejoignez la communauté Zando</h2>
+            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-white/85">Des milliers de vendeurs, producteurs et acheteurs à travers l’Afrique.</p>
+            <button
+              type="button"
+              onClick={() => navigate(user ? '/profile?panel=business&request=commerce' : '/join')}
+              className="mt-3 rounded-full bg-white px-4 py-2 text-[11px] font-black text-[#0B6B36]"
+            >
+              {user ? 'Ouvrir ma boutique' : 'Créer un compte'}
+            </button>
+            <p className="mt-2 text-[10px] font-bold italic text-white/80">Une Afrique plus forte, ensemble.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="zando-light-text grid grid-cols-4 gap-1.5 px-4 pb-5">
+        {zandoTrustBadges.map((badge) => {
+          const Icon = badge.icon;
+          return (
+            <div key={badge.title} className="flex flex-col items-center gap-1 text-center">
+              <Icon size={22} className="text-[#15EA3E]" />
+              <span className="text-[9.5px] font-black leading-tight text-white">{badge.title}</span>
+              <span className="text-[8.5px] font-semibold leading-tight text-white/50">{badge.subtitle}</span>
+            </div>
+          );
+        })}
+      </section>
+
+      <footer className="zando-footer bg-[#0B1210] px-5 pb-28 pt-5 text-white">
+        <div className="flex items-center gap-2">
+          <img src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
+          <div>
+            <p className="text-base font-black leading-none">Zando</p>
+            <p className="mt-0.5 text-[10px] font-semibold text-white/55">L’Afrique à portée de clic</p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          {zandoFooterColumns.map((column) => (
+            <div key={column.title}>
+              <p className="text-[11px] font-black text-white">{column.title}</p>
+              <ul className="mt-1.5 space-y-1">
+                {column.links.map((link) => (
+                  <li key={link}>
+                    <button type="button" onClick={() => (link === 'Qui sommes-nous' ? navigate('/zandofy/about') : showComingSoon(link))} className="text-left text-[10px] font-semibold text-white/55 hover:text-white">
+                      {link}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="mt-4 flex gap-2">
+          {[
+            ['Facebook', 'f'],
+            ['Instagram', 'IG'],
+            ['X', 'X'],
+            ['YouTube', '▶'],
+            ['LinkedIn', 'in']
+          ].map(([label, glyph]) => (
+            <button key={label} type="button" onClick={() => showComingSoon(`La page ${label} de Zando`)} className="flex h-8 w-8 items-center justify-center rounded-full border border-white/20 text-[10px] font-black text-white/80" aria-label={label}>
+              {glyph}
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 border-t border-white/10 pt-3 text-[9.5px] font-semibold text-white/40">© {new Date().getFullYear()} Zando. Tous droits réservés. · Une Afrique plus forte, ensemble.</p>
+      </footer>
     </div>
   );
 }

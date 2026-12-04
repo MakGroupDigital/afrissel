@@ -21,9 +21,9 @@ export default function BottomNavigation() {
 
   const navItems: NavigationItem[] = [
     { icon: 'home', label: 'Accueil', path: '/ecosystem', iconSize: 25, shape: 'plain' },
-    { image: '/icone decouvrir barre de navigation sans fond.png', label: 'Découvrir', path: '/feed', imageClassName: 'scale-[0.88]', shape: 'wide' },
-    { image: '/afrimarket sans nom icone sans fond.png', label: 'Marché', path: '/market', imageClassName: 'scale-[0.9]', shape: 'soft' },
-    { image: '/icone message barre de navigation sans nom clean.png', label: 'Messages', path: '/chat', imageClassName: 'scale-[0.92]', shape: 'chat' },
+    { image: '/icone decouvrir barre de navigation sans fond.png', label: 'ZikTok', path: '/feed', imageClassName: 'scale-[0.88]', shape: 'wide' },
+    { image: '/afrimarket sans nom icone sans fond.png', label: 'Zando', path: '/market', imageClassName: 'scale-[0.9]', shape: 'soft' },
+    { image: '/icone message barre de navigation sans nom clean.png', label: 'ZikChat', path: '/chat', imageClassName: 'scale-[0.92]', shape: 'chat' },
   ];
 
   const openCreatePage = () => {
@@ -45,13 +45,16 @@ export default function BottomNavigation() {
           <button
             type="button"
             onClick={openCreatePage}
-            className={cn(
-              'afri-bottom-navigation-create mx-0.5 flex h-[2.78rem] w-[2.78rem] shrink-0 items-center justify-center rounded-[1.18rem] border transition-all active:scale-95',
-              'border-[#15EA3E]/35 bg-[#15EA3E] text-black shadow-[0_0_20px_rgba(21,234,62,0.34)]'
-            )}
-            aria-label="Ajouter"
+            className="group mx-0.5 flex h-full shrink-0 flex-col items-center justify-center gap-0.5 active:scale-95"
+            aria-label="Créer"
           >
-            <AfriZiaIcon name="plus" size={19} />
+            <span className={cn(
+              'afri-bottom-navigation-create flex h-[2.35rem] w-[2.6rem] items-center justify-center rounded-[1.05rem] border transition-all',
+              'border-[#15EA3E]/35 bg-[#15EA3E] text-black shadow-[0_0_20px_rgba(21,234,62,0.34)]'
+            )}>
+              <AfriZiaIcon name="plus" size={19} />
+            </span>
+            <span className="afri-bottom-navigation-label text-[7.2px] font-bold leading-none text-white/68">Créer</span>
           </button>
 
           {navItems.slice(2).map((item) => (

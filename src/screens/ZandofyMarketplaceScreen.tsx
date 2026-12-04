@@ -12,6 +12,9 @@ import { copyShareLink, shareLink } from '../lib/shareLink';
 import { recordZandofyAnalyticsEvent, ZandofyAnalyticsSnapshot } from '../domains/commerce/zandofyAnalytics';
 import { AfriMarketContent, toCheckoutProduct, useAfriMarket } from '../hooks/useAfriMarket';
 import { useAppStore } from '../store/useAppStore';
+import { runPublishJob } from '../store/usePublishQueue';
+import { validateMediaBeforeUpload } from '../lib/publishErrors';
+import { getMediaFileKind } from '../lib/mediaFile';
 import { downloadZandofyReport } from '../lib/zandofyReport';
 import { getZandofyProductShareURL } from '../lib/zandofyShare';
 import {
@@ -1473,7 +1476,7 @@ export function ZandofyClientsScreen() {
 export function ZandofyCreateProductScreen() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { marketProducts, zikMartProducts } = useAfriMarket();
+  const { marketProducts, zikMartProducts, publishContent } = useAfriMarket();
   const { ownerStore, loading, createDigitalProduct } = useZandofyStore();
   const sourceProductId = new URLSearchParams(location.search).get('sourceProductId') || '';
   const sourceProduct = useMemo(() => {
@@ -1492,6 +1495,7 @@ export function ZandofyCreateProductScreen() {
   const [catalogCategory, setCatalogCategory] = useState('Digital');
   const [currency, setCurrency] = useState('USD');
   const [coverFile, setCoverFile] = useState<File | null>(null);
+  const [presentationVideo, setPresentationVideo] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState('/zandofy/woman-promoting-cloths-from-thrift-store.jpg');
   const [deliveryMode, setDeliveryMode] = useState<'file' | 'link' | 'shipping' | 'pickup'>('file');
   const [deliveryFile, setDeliveryFile] = useState<File | null>(null);
@@ -1879,7 +1883,7 @@ export function ZandofyCreateProductScreen() {
     setPublishing(true);
     setStatus('');
     try {
-      await createDigitalProduct({
+      const createdProduct = await createDigitalProduct({
         productKind,
         title,
         description,
@@ -1937,6 +1941,41 @@ export function ZandofyCreateProductScreen() {
         }
       });
       window.localStorage.removeItem(zandofyProductDraftKey(ownerStore.id));
+      if (presentationVideo && createdProduct?.id) {
+        const videoFile = presentationVideo;
+        const productTitle = String(createdProduct.title || title).trim();
+        const productId = String(createdProduct.id);
+        // La vidéo part en arrière-plan dans ABC, rattachée au produit : le vendeur continue sans attendre.
+        runPublishJob({
+          title: productTitle || 'Vidéo de présentation',
+          kindLabel: 'vidéo',
+          destination: 'ABC',
+          resultRoute: '/feed',
+          module: 'WeZandofy',
+          successTitle: 'Ta vidéo produit est en ligne',
+          successBody: `La vidéo de « ${productTitle} » est visible dans ABC avec le bouton d’achat.`,
+          task: async (reporter) => {
+            await publishContent({
+              title: productTitle,
+              description: description.trim().split('\n')[0]?.slice(0, 160) || '',
+              category: 'Partage',
+              files: [videoFile],
+              isSellable: true,
+              linkedProductId: productId,
+              linkedProductSnapshot: {
+                ...(createdProduct as unknown as AfriMarketContent),
+                coverURL: String(createdProduct.coverURL || ''),
+                price: Number(createdProduct.price || 0),
+                villagePrice: Number(createdProduct.villagePrice || createdProduct.price || 0),
+                currency: String(createdProduct.currency || currency)
+              },
+              target: 'abc',
+              onStage: (stageName) => reporter.stage(stageName),
+              onBytesProgress: (fraction) => reporter.uploadProgress(fraction)
+            });
+          }
+        });
+      }
       navigate('/zandofy/dashboard');
     } catch (error) {
       console.error('Produit Zandofy impossible:', error);
@@ -2044,6 +2083,30 @@ export function ZandofyCreateProductScreen() {
               </span>
               <input type="file" accept="image/*" className="hidden" onChange={handleCover} />
             </label>
+            <label className="mt-3 flex cursor-pointer items-center gap-3 rounded-[1.2rem] border border-dashed border-[#15EA3E]/35 bg-black/28 px-4 py-3">
+              <AfriZiaIcon name="video" size={18} className="shrink-0 text-[#15EA3E]" />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-xs font-black text-white">{presentationVideo ? `Vidéo de présentation · ${Math.max(1, Math.round(presentationVideo.size / (1024 * 1024)))} Mo` : 'Ajouter une vidéo de présentation (facultatif)'}</span>
+                <span className="mt-0.5 block text-[10px] font-semibold text-white/42">Publiée dans ABC et rattachée à ce produit : pas de doublon.</span>
+              </span>
+              {presentationVideo ? (
+                <button type="button" onClick={(event) => { event.preventDefault(); setPresentationVideo(null); }} className="shrink-0 rounded-xl border border-white/10 px-2.5 py-1.5 text-[9px] font-black uppercase text-white/60">Retirer</button>
+              ) : (
+                <AfriZiaIcon name="plus" size={16} className="shrink-0 text-[#15EA3E]" />
+              )}
+              <input type="file" accept="video/*" className="hidden" onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = '';
+                if (!file) return;
+                const problem = getMediaFileKind(file) !== 'video' ? 'Choisis un fichier vidéo (MP4, MOV, WebM).' : validateMediaBeforeUpload(file, 'video');
+                if (problem) {
+                  setStatus(problem);
+                  return;
+                }
+                setStatus('');
+                setPresentationVideo(file);
+              }} />
+            </label>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {[
                 ['paid', 'Payant'],
@@ -2096,7 +2159,7 @@ export function ZandofyCreateProductScreen() {
             </div>
             <label className="mt-4 flex items-center gap-3 rounded-2xl border border-[#15EA3E]/18 bg-[#15EA3E]/8 p-3">
               <input type="checkbox" checked={publishToAfriZia} onChange={(event) => setPublishToAfriZia(event.target.checked)} className="h-4 w-4 accent-[#15EA3E]" />
-              <span><span className="block text-xs font-black">Afficher aussi dans AfriZia</span><span className="mt-1 block text-[10px] font-semibold text-white/42">Désactive pour garder le produit uniquement dans ta boutique.</span></span>
+              <span><span className="block text-xs font-black">Afficher aussi dans Zando</span><span className="mt-1 block text-[10px] font-semibold text-white/42">Le produit apparaît dans la marketplace Zando (jamais en double dans ABC). Désactive pour le garder uniquement dans ta boutique.</span></span>
             </label>
             {productKind === 'physical' && (
               <div className="mt-4 rounded-2xl border border-sky-300/18 bg-sky-300/6 p-3">
@@ -2538,7 +2601,7 @@ export function ZandofyEditProductScreen() {
 
         <label className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
           <input type="checkbox" checked={publishToAfriZia} onChange={(event) => setPublishToAfriZia(event.target.checked)} className="h-4 w-4 accent-[#15EA3E]" />
-          <span><span className="block text-xs font-black">Visible dans AfriZia</span><span className="mt-1 block text-[10px] font-semibold text-white/42">Désactive pour garder le produit uniquement dans ta boutique.</span></span>
+          <span><span className="block text-xs font-black">Visible dans Zando</span><span className="mt-1 block text-[10px] font-semibold text-white/42">Désactive pour garder le produit uniquement dans ta boutique.</span></span>
         </label>
 
         {isPhysical && (

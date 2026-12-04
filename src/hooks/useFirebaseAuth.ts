@@ -61,6 +61,7 @@ export interface AfriZiaUserProfile {
   country?: string;
   countryCode?: string;
   bio?: string;
+  socialLinks?: Partial<Record<'whatsapp' | 'facebook' | 'tiktok' | 'telegram' | 'youtube' | 'x' | 'instagram' | 'linkedin', string>>;
   affiliateReferrerId?: string;
   affiliateReferrerCode?: string;
   affiliateRewardedAt?: unknown;

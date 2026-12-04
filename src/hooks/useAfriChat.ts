@@ -167,18 +167,50 @@ const getDirectRecipientId = (thread: AfriChatThread, currentUserId: string) => 
     .find((part) => part && part !== currentUserId) || '';
 };
 
+// Réglage ZikChat « Afficher ma connexion » : masqué = je n'apparais plus en ligne et je ne vois plus celle des autres.
+export const CHAT_PRESENCE_SETTING_KEY = 'afrizia:chat-show-presence';
+export const CHAT_PRESENCE_EVENT = 'afrizia-chat-presence-change';
+export const isChatPresenceVisible = () => {
+  try {
+    return window.localStorage.getItem(CHAT_PRESENCE_SETTING_KEY) !== '0';
+  } catch {
+    return true;
+  }
+};
+export const setChatPresenceVisible = (visible: boolean) => {
+  window.localStorage.setItem(CHAT_PRESENCE_SETTING_KEY, visible ? '1' : '0');
+  window.dispatchEvent(new Event(CHAT_PRESENCE_EVENT));
+};
+
 export const useAfriChat = () => {
   const { user, profile } = useFirebaseAuth();
   const [threads, setThreads] = useState<AfriChatThread[]>([]);
   const [contacts, setContacts] = useState<AfriChatContact[]>([]);
   const [messagesByThread, setMessagesByThread] = useState<Record<string, AfriChatMessage[]>>({});
   const [onlineUserIds, setOnlineUserIds] = useState<Set<string>>(new Set());
+  const [presenceVisible, setPresenceVisible] = useState(isChatPresenceVisible);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const syncPresenceSetting = () => setPresenceVisible(isChatPresenceVisible());
+    window.addEventListener(CHAT_PRESENCE_EVENT, syncPresenceSetting);
+    window.addEventListener('storage', syncPresenceSetting);
+    return () => {
+      window.removeEventListener(CHAT_PRESENCE_EVENT, syncPresenceSetting);
+      window.removeEventListener('storage', syncPresenceSetting);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!user) {
       setOnlineUserIds(new Set());
+      return;
+    }
+
+    if (!presenceVisible) {
+      setOnlineUserIds(new Set());
+      void set(ref(realtimeDb, `presence/${user.uid}`), { online: false, updatedAt: Date.now() }).catch(() => undefined);
       return;
     }
 
@@ -210,7 +242,7 @@ export const useAfriChat = () => {
         updatedAt: Date.now()
       });
     };
-  }, [user]);
+  }, [user, presenceVisible]);
 
   useEffect(() => {
     let mounted = true;

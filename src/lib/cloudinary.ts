@@ -100,13 +100,70 @@ const fetchWithUploadTimeout = async (input: RequestInfo | URL, init: RequestIni
 
 const isRetryableUploadError = (error: unknown) => {
   const message = error instanceof Error ? error.message.toLowerCase() : '';
-  return !/(invalid|format|non pris en charge|doit être|cloudinary doit)/.test(message);
+  return !/(invalid|format|non pris en charge|doit être|cloudinary doit|too large|trop lourd)/.test(message);
 };
+
+type UploadFraction = (fraction: number) => void;
+
+// Sur les réseaux lents, un délai global coupe les gros fichiers qui avancent pourtant.
+// On n'abandonne que si plus aucun octet ne part pendant UPLOAD_STALL_MS.
+const UPLOAD_STALL_MS = 45_000;
+const UPLOAD_MAX_DURATION_MS = 20 * 60_000;
+
+const canUseXhrUpload = () => typeof XMLHttpRequest !== 'undefined';
+
+const postFormWithProgress = (
+  url: string,
+  body: FormData,
+  onFraction?: UploadFraction,
+  headers: Record<string, string> = {}
+) => new Promise<{ ok: boolean; payload: Record<string, unknown> | null }>((resolve, reject) => {
+  const xhr = new XMLHttpRequest();
+  let lastActivityAt = Date.now();
+  const startedAt = lastActivityAt;
+  let settled = false;
+  const watchdog = window.setInterval(() => {
+    const now = Date.now();
+    if (now - lastActivityAt > UPLOAD_STALL_MS || now - startedAt > UPLOAD_MAX_DURATION_MS) {
+      finish(() => reject(new Error('Le transfert a pris trop de temps. Vérifie ta connexion puis réessaie.')));
+      xhr.abort();
+    }
+  }, 2_000);
+  const finish = (callback: () => void) => {
+    if (settled) return;
+    settled = true;
+    window.clearInterval(watchdog);
+    callback();
+  };
+
+  xhr.open('POST', url);
+  Object.entries(headers).forEach(([name, value]) => xhr.setRequestHeader(name, value));
+  xhr.upload.onprogress = (event) => {
+    lastActivityAt = Date.now();
+    if (event.lengthComputable && event.total > 0) onFraction?.(event.loaded / event.total);
+  };
+  xhr.onprogress = () => {
+    lastActivityAt = Date.now();
+  };
+  xhr.onload = () => finish(() => {
+    let payload: Record<string, unknown> | null = null;
+    try {
+      payload = JSON.parse(xhr.responseText || 'null');
+    } catch {
+      payload = null;
+    }
+    resolve({ ok: xhr.status >= 200 && xhr.status < 300, payload });
+  });
+  xhr.onerror = () => finish(() => reject(new Error('Failed to fetch')));
+  xhr.onabort = () => finish(() => reject(new Error('Envoi interrompu (abort).')));
+  xhr.send(body);
+});
 
 const uploadChunkedToCloudinary = async (
   file: File,
   signedUpload: SignedUploadPayload,
-  resourceType: CloudinaryResourceType
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
 ) => {
   const chunkSize = 6 * 1024 * 1024;
   const uploadId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -132,17 +189,29 @@ const uploadChunkedToCloudinary = async (
     formData.append('folder', signedUpload.folder);
     formData.append('public_id', signedUpload.publicId);
 
-    const response = await fetchWithUploadTimeout(`https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`, {
-      method: 'POST',
-      headers: {
-        'X-Unique-Upload-Id': uploadId,
-        'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
-      },
-      body: formData
-    });
-
-    lastPayload = await response.json().catch(() => null);
-    if (!response.ok) {
+    const chunkUrl = `https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`;
+    const chunkHeaders = {
+      'X-Unique-Upload-Id': uploadId,
+      'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
+    };
+    let chunkOk: boolean;
+    if (canUseXhrUpload()) {
+      const result = await postFormWithProgress(chunkUrl, formData, (fraction) => {
+        onFraction?.((start + fraction * (end - start)) / file.size);
+      }, chunkHeaders);
+      chunkOk = result.ok;
+      lastPayload = result.payload as typeof lastPayload;
+    } else {
+      const response = await fetchWithUploadTimeout(chunkUrl, {
+        method: 'POST',
+        headers: chunkHeaders,
+        body: formData
+      });
+      chunkOk = response.ok;
+      lastPayload = await response.json().catch(() => null);
+    }
+    onFraction?.(end / file.size);
+    if (!chunkOk) {
       const cloudinaryError = typeof lastPayload?.error === 'string'
         ? lastPayload.error
         : lastPayload?.error?.message;
@@ -188,7 +257,12 @@ export async function compressImageForCloudinary(file: File, maxBytes = 9 * 1024
   }
 }
 
-async function uploadCloudinaryFile(file: File, ownerId: string, resourceType: CloudinaryResourceType): Promise<CloudinaryUploadResult> {
+async function uploadCloudinaryFile(
+  file: File,
+  ownerId: string,
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
+): Promise<CloudinaryUploadResult> {
   if (!isCloudinaryReady()) {
     throw new Error('Cloudinary doit avoir VITE_CLOUDINARY_CLOUD_NAME configuré.');
   }
@@ -213,7 +287,7 @@ async function uploadCloudinaryFile(file: File, ownerId: string, resourceType: C
   }
 
   const payload = safeFile.size > 9 * 1024 * 1024
-    ? await uploadChunkedToCloudinary(safeFile, signedUpload, resourceType)
+    ? await uploadChunkedToCloudinary(safeFile, signedUpload, resourceType, onFraction)
     : await (async () => {
       const formData = new FormData();
       formData.append('file', safeFile);
@@ -223,12 +297,24 @@ async function uploadCloudinaryFile(file: File, ownerId: string, resourceType: C
       formData.append('folder', signedUpload.folder);
       formData.append('public_id', signedUpload.publicId);
 
-      const response = await fetchWithUploadTimeout(`https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`, {
-        method: 'POST',
-        body: formData
-      });
+      const uploadUrl = `https://api.cloudinary.com/v1_1/${signedUpload.cloudName}/${resourceType}/upload`;
+      let responseOk: boolean;
+      let rawPayload: unknown;
+      if (canUseXhrUpload()) {
+        const result = await postFormWithProgress(uploadUrl, formData, onFraction);
+        responseOk = result.ok;
+        rawPayload = result.payload;
+      } else {
+        const response = await fetchWithUploadTimeout(uploadUrl, {
+          method: 'POST',
+          body: formData
+        });
+        responseOk = response.ok;
+        rawPayload = await response.json().catch(() => null);
+      }
+      onFraction?.(1);
 
-      const nextPayload = await response.json().catch(() => null) as {
+      const nextPayload = rawPayload as {
         secure_url?: string;
         public_id?: string;
         resource_type?: CloudinaryResourceType;
@@ -240,7 +326,7 @@ async function uploadCloudinaryFile(file: File, ownerId: string, resourceType: C
         error?: { message?: string } | string;
       } | null;
 
-      if (!response.ok) {
+      if (!responseOk) {
         const cloudinaryError = typeof nextPayload?.error === 'string'
           ? nextPayload.error
           : nextPayload?.error?.message;
@@ -283,7 +369,12 @@ async function uploadCloudinaryFile(file: File, ownerId: string, resourceType: C
   };
 }
 
-async function uploadWithRecovery(file: File, ownerId: string, resourceType: CloudinaryResourceType): Promise<CloudinaryUploadResult> {
+async function uploadWithRecovery(
+  file: File,
+  ownerId: string,
+  resourceType: CloudinaryResourceType,
+  onFraction?: UploadFraction
+): Promise<CloudinaryUploadResult> {
   const uploadId = await createOfflineUpload({
     ownerId,
     resourceType,
@@ -301,7 +392,8 @@ async function uploadWithRecovery(file: File, ownerId: string, resourceType: Clo
       await updateOfflineUpload(uploadId, { status: 'uploading', attempts: attempt, lastError: '' });
       try {
         // A new signature is obtained on every attempt because Cloudinary signatures expire.
-        const result = await uploadCloudinaryFile(file, ownerId, resourceType);
+        onFraction?.(0);
+        const result = await uploadCloudinaryFile(file, ownerId, resourceType, onFraction);
         await removeOfflineUpload(uploadId);
         return result;
       } catch (error) {
@@ -326,34 +418,49 @@ async function uploadWithRecovery(file: File, ownerId: string, resourceType: Clo
   throw new Error(`${detail} Le fichier est conservé localement pour une nouvelle tentative.`);
 }
 
-export async function uploadMediaToCloudinary(file: File, ownerId: string): Promise<CloudinaryUploadResult> {
-  return uploadWithRecovery(file, ownerId, getResourceType(file));
+export async function uploadMediaToCloudinary(file: File, ownerId: string, onFraction?: UploadFraction): Promise<CloudinaryUploadResult> {
+  return uploadWithRecovery(file, ownerId, getResourceType(file), onFraction);
 }
 
-export async function uploadDigitalAssetToCloudinary(file: File, ownerId: string): Promise<CloudinaryUploadResult> {
-  return uploadWithRecovery(file, ownerId, getUploadResourceType(file, true));
+export async function uploadDigitalAssetToCloudinary(file: File, ownerId: string, onFraction?: UploadFraction): Promise<CloudinaryUploadResult> {
+  return uploadWithRecovery(file, ownerId, getUploadResourceType(file, true), onFraction);
 }
 
 type UploadBatchOptions = {
   concurrency?: number;
   onProgress?: (completed: number, total: number) => void;
+  /** Progression globale en octets, pondérée par la taille des fichiers (0 à 1). */
+  onBytesProgress?: (fraction: number) => void;
 };
 
 const uploadBatch = async (
   files: File[],
-  upload: (file: File) => Promise<CloudinaryUploadResult>,
+  upload: (file: File, onFraction?: UploadFraction) => Promise<CloudinaryUploadResult>,
   options: UploadBatchOptions = {}
 ) => {
   const results = new Array<CloudinaryUploadResult>(files.length);
   const concurrency = Math.max(1, Math.min(options.concurrency || 2, 2));
   let cursor = 0;
   let completed = 0;
+  const weights = files.map((file) => Math.max(1, file.size || 1));
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+  const fractions = files.map(() => 0);
+  const reportBytes = () => {
+    if (!options.onBytesProgress) return;
+    const done = fractions.reduce((sum, fraction, index) => sum + fraction * weights[index], 0);
+    options.onBytesProgress(Math.min(1, done / totalWeight));
+  };
 
   const worker = async () => {
     while (cursor < files.length) {
       const index = cursor;
       cursor += 1;
-      results[index] = await upload(files[index]);
+      results[index] = await upload(files[index], (fraction) => {
+        fractions[index] = Math.max(0, Math.min(1, fraction));
+        reportBytes();
+      });
+      fractions[index] = 1;
+      reportBytes();
       completed += 1;
       options.onProgress?.(completed, files.length);
     }
@@ -364,9 +471,9 @@ const uploadBatch = async (
 };
 
 export const uploadMediaBatchToCloudinary = (files: File[], ownerId: string, options?: UploadBatchOptions) => (
-  uploadBatch(files, (file) => uploadMediaToCloudinary(file, ownerId), options)
+  uploadBatch(files, (file, onFraction) => uploadMediaToCloudinary(file, ownerId, onFraction), options)
 );
 
 export const uploadDigitalAssetBatchToCloudinary = (files: File[], ownerId: string, options?: UploadBatchOptions) => (
-  uploadBatch(files, (file) => uploadDigitalAssetToCloudinary(file, ownerId), options)
+  uploadBatch(files, (file, onFraction) => uploadDigitalAssetToCloudinary(file, ownerId, onFraction), options)
 );

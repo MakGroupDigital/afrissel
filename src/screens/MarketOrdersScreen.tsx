@@ -37,6 +37,20 @@ type MarketOrder = {
   createdAt?: number;
 };
 
+const PENDING_PAYMENT_STATUSES = ['pending', 'awaiting_delivery_payment', 'awaiting_mobile_payment', 'payment_failed'];
+const REFUND_STATUSES = ['refund_requested', 'refunding', 'refunded'];
+
+const ORDER_STATUS_FILTERS: [string, string][] = [
+  ['all', 'Toutes'],
+  ['pending', 'Paiement en attente'],
+  ['to_ship', 'À expédier'],
+  ['paid', 'À traiter'],
+  ['preparing', 'Préparation'],
+  ['delivering', 'Livraison'],
+  ['completed', 'Terminées'],
+  ['refund', 'Remboursement']
+];
+
 const orderStatusLabel = (status?: string) => {
   if (status === 'paid') return 'Payée';
   if (status === 'preparing') return 'En préparation';
@@ -53,7 +67,11 @@ export default function MarketOrdersScreen() {
   const { user } = useFirebaseAuth();
   const location = useLocation();
   const [orders, setOrders] = useState<MarketOrder[]>([]);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState(() => {
+    // Raccourcis « Mes commandes » du profil : /market/orders?view=purchases&status=pending
+    const requested = new URLSearchParams(location.search).get('status') || 'all';
+    return ORDER_STATUS_FILTERS.some(([value]) => value === requested) ? requested : 'all';
+  });
   const [busyOrder, setBusyOrder] = useState('');
   const [actionStatus, setActionStatus] = useState('');
   const moduleFilter = new URLSearchParams(location.search).get('module');
@@ -87,6 +105,9 @@ export default function MarketOrdersScreen() {
   }), [orders]);
 
   const visibleOrders = useMemo(() => orders.filter((order) => {
+    if (statusFilter === 'pending') return PENDING_PAYMENT_STATUSES.includes(order.status);
+    if (statusFilter === 'to_ship') return order.status === 'paid' || order.status === 'preparing';
+    if (statusFilter === 'refund') return REFUND_STATUSES.includes(order.status) || REFUND_STATUSES.includes(order.paymentStatus || '');
     if (statusFilter === 'paid') return order.status === 'paid';
     if (statusFilter === 'preparing') return order.status === 'preparing';
     if (statusFilter === 'delivering') return order.status === 'delivering';
@@ -160,16 +181,10 @@ export default function MarketOrdersScreen() {
         ))}
       </section>
 
-      {isZandofyMode && (
+      {(isZandofyMode || isPurchasesMode || statusFilter !== 'all') && (
         <section className="mt-5">
           <div className="scrollbar-hide flex gap-2 overflow-x-auto pb-1">
-            {[
-              ['all', 'Toutes'],
-              ['paid', 'À traiter'],
-              ['preparing', 'Préparation'],
-              ['delivering', 'Livraison'],
-              ['completed', 'Terminées']
-            ].map(([value, label]) => (
+            {ORDER_STATUS_FILTERS.map(([value, label]) => (
               <button key={value} type="button" onClick={() => setStatusFilter(value)} className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-black ${statusFilter === value ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/55'}`}>
                 {label}
               </button>

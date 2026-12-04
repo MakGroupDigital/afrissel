@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AfriZiaIcon } from '../components/AfriZiaIcon';
 import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
+import { AFRIZIA_ICON_TRANSPARENT } from '../lib/branding';
 
-const SPLASH_LOGO = '/afrisell-super-app-icon-removebg-preview.png';
+const SPLASH_LOGO = AFRIZIA_ICON_TRANSPARENT;
 
 interface SplashScreenProps {
   autoNavigate?: boolean;
