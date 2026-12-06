@@ -1942,4 +1942,4 @@
 .wsec-status { border-radius: 1rem; background: rgba(21, 234, 62, 0.12); padding: 0.7rem 0.9rem; color: var(--ws-green-text); font-size: 0.78rem; font-weight: 700; }
 .wsec-status.is-error { background: rgba(239, 68, 68, 0.12); color: #dc2626; }
 .wsec-screen > * { flex-shrink: 0; }
-.wsec-screen .wsec-pin-input { z-index: 2; opacity: 0 !important; border: 0 !important; background: transparent !important; color: transparent !important; caret-color: transparent; box-shadow: none !important; }
+.wsec-screen .wsec-pin-input { font-size: 16px; opacity: 0 !important; outline: none; appearance: none; border: 0 !important; background: transparent !important; color: transparent !important; caret-color: transparent; box-shadow: none !important; }

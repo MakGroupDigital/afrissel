@@ -205,11 +205,11 @@ export default function WalletSecuritySetupScreen() {
               value={pin}
               onChange={(event) => handlePinChange(event.target.value)}
               inputMode="numeric"
-              autoComplete="one-time-code"
+              autoComplete="off"
               pattern="[0-9]*"
               maxLength={PIN_LENGTH}
               disabled={busy}
-              className="wsec-pin-input absolute inset-0 h-full w-full"
+              className="wsec-pin-input absolute left-0 top-0 h-px w-px"
               aria-label={step === 1 ? 'Nouveau PIN ZikPay' : 'Confirmer le PIN ZikPay'}
             />
             <div className="grid grid-cols-6 gap-2 px-2" aria-hidden="true">
