@@ -1,6 +1,6 @@
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { onValue, ref, remove, set } from 'firebase/database';
+import { get, onValue, ref, remove, set } from 'firebase/database';
 import { AfriZiaIcon, AfriZiaIconName } from '../components/AfriZiaIcon';
 import { useFirebaseAuth } from '../hooks/useFirebaseAuth';
 import { useAfriMarket } from '../hooks/useAfriMarket';
@@ -72,7 +72,7 @@ const moduleMeta: Record<ModuleId, {
     eyebrow: 'Talents & missions',
     logo: '/a-freelance.jpeg',
     hero: 'Trouver un talent, proposer un service, signer une mission.',
-    body: 'Profils professionnels, missions, réputation, contrats et paiements reliés à AfriChat et AfriSpay.',
+    body: 'Profils professionnels, missions, réputation, contrats et paiements reliés à ZikChat et ZikPay.',
     icon: 'work'
   },
   biashara: {
@@ -114,7 +114,7 @@ const actionCatalog: Record<ModuleId, ActionCard[]> = {
   ],
   freelance: [
     { id: 'publier-service', title: 'Publier un service', body: 'Présenter ton offre freelance.', icon: 'video', requiresAuth: true, highlight: true },
-    { id: 'paiement-mission', title: 'Recevoir paiement', body: 'Encaisser une mission avec AfriSpay.', icon: 'pay', requiresAuth: true },
+    { id: 'paiement-mission', title: 'Recevoir paiement', body: 'Encaisser une mission avec ZikPay.', icon: 'pay', requiresAuth: true },
     { id: 'demandes-clients', title: 'Demandes clients', body: 'Gérer les demandes entrantes.', icon: 'chat', requiresAuth: true }
   ],
   biashara: [
@@ -128,7 +128,7 @@ const actionCatalog: Record<ModuleId, ActionCard[]> = {
     { id: 'guide-achat', title: 'Guide achat', body: 'Explorer produits et services.', icon: 'market' }
   ],
   fpp: [
-    { id: 'contribuer', title: 'Contribuer', body: 'Soutenir un projet avec AfriSpay.', icon: 'pay', requiresAuth: true, highlight: true },
+    { id: 'contribuer', title: 'Contribuer', body: 'Soutenir un projet avec ZikPay.', icon: 'pay', requiresAuth: true, highlight: true },
     { id: 'vente-fpp', title: 'Vendre avec FPP', body: 'Affecter une part sociale.', icon: 'market', requiresAuth: true },
     { id: 'mobiliser', title: 'Partager', body: 'Mobiliser ta communauté.', icon: 'share', requiresAuth: true }
   ]
@@ -239,7 +239,7 @@ function ModuleShell({ moduleId, children }: { moduleId: ModuleId; children: Rea
       <section className="relative mt-6 overflow-hidden rounded-[1.7rem] border border-[#15EA3E]/20 bg-[#0A0F0A] p-5 shadow-[0_18px_42px_rgba(0,0,0,0.34)]">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_18%,rgba(21,234,62,0.2),transparent_34%),linear-gradient(135deg,rgba(255,255,255,0.06),transparent_46%)]" />
         <div className="relative z-10 flex items-center gap-4">
-          <img src={meta.logo} alt={meta.title} className="h-20 w-20 rounded-[1.5rem] object-cover" />
+          <img loading="lazy" decoding="async" src={meta.logo} alt={meta.title} className="h-20 w-20 rounded-[1.5rem] object-cover" />
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-[#15EA3E]">
               <AfriZiaIcon name={meta.icon} size={17} />
@@ -364,7 +364,7 @@ function SchoolModule() {
           {schoolTracks.map((track) => (
             <article key={track.title} className="overflow-hidden rounded-[1.3rem] border border-white/10 bg-white/[0.04]">
               <div className="flex gap-3 p-3">
-                <img src={track.image} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+                <img loading="lazy" decoding="async" src={track.image} alt="" className="h-16 w-16 rounded-2xl object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black">{track.title}</p>
                   <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-[#15EA3E]">{track.level}</p>
@@ -522,8 +522,11 @@ function FreelanceModule() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    // Lecture unique (pas d'écoute en direct de tous les utilisateurs) : bien plus léger sur mobile.
+    let cancelled = false;
     const usersRef = ref(realtimeDb, 'users');
-    const unsubscribe = onValue(usersRef, (snapshot) => {
+    void get(usersRef).then((snapshot) => {
+      if (cancelled) return;
       const users = snapshot.val() as Record<string, Record<string, unknown>> | null;
       const nextTalents = Object.entries(users || {})
         .map(([uid, rawProfile]): TalentProfile | null => {
@@ -554,9 +557,9 @@ function FreelanceModule() {
           ? current
           : nextTalents[0]?.id || ''
       ));
-    });
+    }).catch((error) => console.error('Chargement des talents impossible:', error));
 
-    return unsubscribe;
+    return () => { cancelled = true; };
   }, []);
 
   useEffect(() => {
@@ -648,7 +651,7 @@ function FreelanceModule() {
       {selectedTalent && (
         <section className="mt-6 rounded-[1.4rem] border border-[#15EA3E]/20 bg-[#0A0F0A] p-4">
           <div className="flex items-center gap-3">
-            <img src={selectedTalent.image} alt={selectedTalent.name} className="h-14 w-14 rounded-2xl object-cover" />
+            <img loading="lazy" decoding="async" src={selectedTalent.image} alt={selectedTalent.name} className="h-14 w-14 rounded-2xl object-cover" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black">{selectedTalent.name}</p>
               <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-wider text-[#15EA3E]">{selectedTalent.role} - {selectedTalent.city}</p>
@@ -706,7 +709,7 @@ function FreelanceModule() {
                   'w-[184px] shrink-0 overflow-hidden rounded-[1.3rem] border bg-white/[0.04]',
                   isSelected ? 'border-[#15EA3E]/45' : 'border-white/10'
                 )}>
-                  <img src={talent.image} alt={talent.name} className="h-32 w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={talent.image} alt={talent.name} className="h-32 w-full object-cover" />
                   <div className="p-3">
                     <h3 className="truncate text-sm font-black">{talent.name}</h3>
                     <p className="mt-1 truncate text-[10px] font-bold text-[#15EA3E]">{talent.role}</p>
@@ -774,7 +777,7 @@ function BiasharaModule() {
     const cleanIdea = idea.trim() || 'une activité locale';
     const cleanMarket = market.trim() || 'clients AfriZia';
     const cleanNeed = need.trim() || 'un partenaire terrain';
-    setPlan(`Plan rapide: valider ${cleanIdea} avec 10 clients ${cleanMarket}, publier une Vitrine ABC, mesurer les demandes via AfriChat, encaisser via AfriSpay, puis chercher ${cleanNeed} dans Biashara et animer le suivi dans Kyaghanda.`);
+    setPlan(`Plan rapide: valider ${cleanIdea} avec 10 clients ${cleanMarket}, publier une Vitrine ABC, mesurer les demandes via ZikChat, encaisser via ZikPay, puis chercher ${cleanNeed} dans Biashara et animer le suivi dans Kyaghanda.`);
   };
 
   useEffect(() => {
@@ -1070,7 +1073,7 @@ const actionSteps: Record<ModuleId, Record<string, Array<{ title: string; body: 
     ],
     'paiement-mission': [
       { title: 'Choisir une mission', body: 'Sélectionne la mission ou le client à facturer.', icon: 'order' },
-      { title: 'Créer facture', body: 'AfriSpay prépare une facture mission avec escrow.', icon: 'pay' },
+      { title: 'Créer facture', body: 'ZikPay prépare une facture mission avec escrow.', icon: 'pay' },
       { title: 'Liberation', body: 'Le paiement est libere après validation du travail.', icon: 'shield' }
     ],
     'demandes-clients': [

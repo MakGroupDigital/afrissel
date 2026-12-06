@@ -188,108 +188,127 @@ const moduleScopes: ModuleScope[] = [
   { label: 'AfriSchool', route: '/create?intent=offer&module=AfriSchool', icon: 'school', requiredAccount: 'services' }
 ];
 
+const STUDIO_CARD_TONES: Record<string, string> = {
+  media: 'is-dark',
+  text: 'is-plain',
+  product: 'is-gold',
+  service: 'is-plain'
+};
+
+const STUDIO_SUBTITLES: Record<string, string> = {
+  media: 'Photo, vidéo',
+  text: 'Texte simple',
+  product: 'Zando · vente',
+  service: 'Services'
+};
+
+function StudioIcon({ id }: { id: string }) {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  if (id === 'media') return <svg {...common}><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2l1.5-2h6l1.5 2h2A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5v-9Z" /><circle cx="12" cy="13" r="3.2" /></svg>;
+  if (id === 'text') return <svg {...common}><path d="m15.5 5.5 3 3L8 19H5v-3L15.5 5.5Z" /><path d="m13.5 7.5 3 3" /></svg>;
+  if (id === 'product') return <svg {...common}><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /><path d="m9.5 14 2 2 3.5-3.5" /></svg>;
+  return <svg {...common}><rect x="3.5" y="7" width="17" height="12" rx="2.5" /><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" /><path d="M3.5 12.5h17" /></svg>;
+}
+
+// Destinations « Publier pour » de la maquette, puis les autres modules (défilement horizontal).
+const studioScopes: Array<ModuleScope & { tone?: 'gold'; glyph: 'video' | 'chat' | 'bag' | 'bagCheck' | 'globe' }> = [
+  { ...moduleScopes[0], glyph: 'video' },
+  { ...moduleScopes[1], glyph: 'chat' },
+  { ...moduleScopes[2], glyph: 'bag', tone: 'gold' },
+  { ...moduleScopes[3], glyph: 'bagCheck', tone: 'gold' },
+  { label: 'Public', route: '/create?intent=media', icon: 'share', glyph: 'globe' }
+];
+
+function ScopeGlyph({ glyph, icon }: { glyph?: string; icon: AfriZiaIconName }) {
+  const common = { width: 22, height: 22, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
+  if (glyph === 'video') return <svg {...common}><rect x="3" y="6.5" width="12.5" height="11" rx="2.5" /><path d="m15.5 10.5 5-3v9l-5-3" /></svg>;
+  if (glyph === 'chat') return <svg {...common}><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 4v-4A2.5 2.5 0 0 1 4 13.5v-7Z" /><path d="M8.5 10h.01M12 10h.01M15.5 10h.01" /></svg>;
+  if (glyph === 'bag') return <svg {...common}><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>;
+  if (glyph === 'bagCheck') return <svg {...common}><path d="M5 8h14l-1 12H6L5 8Z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /><path d="m9.5 14 2 2 3.5-3.5" /></svg>;
+  if (glyph === 'globe') return <svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.3 3.6 5.1 3.6 8.5s-1.2 6.2-3.6 8.5c-2.4-2.3-3.6-5.1-3.6-8.5s1.2-6.2 3.6-8.5Z" /></svg>;
+  return <AfriZiaIcon name={icon} size={20} />;
+}
+
 export default function CreateHubScreen() {
   const navigate = useNavigate();
   const { profile } = useFirebaseAuth();
+  const extraScopes = moduleScopes.slice(4);
 
   return (
-    <main className="relative flex h-full flex-col overflow-hidden bg-[#050705] text-white">
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_6%,rgba(21,234,62,0.22),transparent_30%),linear-gradient(180deg,rgba(255,255,255,0.04),transparent_34%)]" />
-      <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-5">
-        <button type="button" onClick={() => navigate(-1)} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] text-white/72">
-          <AfriZiaIcon name="close" size={16} />
+    <main className="studio-screen relative flex h-full flex-col overflow-hidden">
+      <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-2 pt-4">
+        <button type="button" onClick={() => navigate(-1)} className="studio-square-btn" aria-label="Fermer">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
         <div className="text-center">
-          <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Créer</p>
-          <h1 className="text-sm font-black">AfriStudio</h1>
+          <p className="studio-kicker">Créer</p>
+          <h1 className="studio-brand">AfriStudio</h1>
         </div>
-        <Link to="/profile?panel=business" className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#15EA3E] text-black">
-          <AfriZiaIcon name="account" size={16} />
+        <Link to="/profile?panel=business" className="studio-square-btn is-green" aria-label="Comptes business">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.8" /><path d="M5 20c.9-3.6 3.6-5.5 7-5.5s6.1 1.9 7 5.5" /></svg>
         </Link>
       </header>
 
-      <section className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-2 scrollbar-hide">
-        <div className="grid grid-cols-2 gap-3">
+      <section className="relative z-10 min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-3 scrollbar-hide">
+        <h2 className="studio-title">Qu’allez-vous publier aujourd’hui ?</h2>
+
+        <div className="mt-4 grid grid-cols-2 gap-3">
           {creationOptions.map((option) => {
             const allowed = !option.requiresBusiness || hasAccountAccess(profile, option.requiredAccount);
             const route = allowed ? option.route : option.requestRoute || '/profile?panel=business';
 
             return (
-              <Link
-                key={option.id}
-                to={route}
-                className={cn(
-                  'relative min-h-[132px] overflow-hidden rounded-[1.35rem] border p-3 active:scale-[0.98]',
-                  allowed ? 'border-white/10 bg-white/[0.045]' : 'border-amber-300/20 bg-amber-300/[0.06]'
-                )}
-              >
-                <div className={cn('absolute inset-0 bg-gradient-to-br opacity-100', option.tone)} />
-                <div className="relative z-10 flex h-full flex-col justify-between gap-3">
-                  <span className={cn(
-                    'flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.15rem] shadow-[0_12px_24px_rgba(0,0,0,0.28)]',
-                    allowed ? 'bg-[#15EA3E] text-black' : 'bg-amber-300 text-black'
-                  )}>
-                    {option.image ? (
-                      <img src={option.image} alt="" className="h-8 w-8 object-contain [filter:brightness(0)]" />
-                    ) : (
-                      <AfriZiaIcon name={option.icon} size={21} />
-                    )}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-[13px] font-black leading-tight text-white">{option.title}</span>
-                    <span className={cn('mt-1 inline-flex rounded-full px-2 py-1 text-[8px] font-black uppercase tracking-wider', allowed ? 'bg-white/[0.07] text-white/48' : 'bg-amber-300/16 text-amber-100')}>
-                      {allowed ? option.shortLabel : 'Accès requis'}
-                    </span>
-                  </span>
-                  <AfriZiaIcon name="arrow" size={13} className={cn('absolute right-0 top-0', allowed ? 'text-[#15EA3E]' : 'text-amber-200')} />
-                </div>
+              <Link key={option.id} to={route} className={cn('studio-card', STUDIO_CARD_TONES[option.id] || 'is-plain')}>
+                <span className="flex items-start justify-between">
+                  <span className="studio-card-icon"><StudioIcon id={option.id} /></span>
+                  <svg className="studio-card-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+                </span>
+                <span className="mt-auto block">
+                  <span className="studio-card-title">{option.title}</span>
+                  <span className="studio-card-sub">{allowed ? STUDIO_SUBTITLES[option.id] || option.shortLabel : 'Accès requis'}</span>
+                </span>
               </Link>
             );
           })}
         </div>
 
-        <Link
-          to="/chat?space=story"
-          className="relative mt-3 flex items-center gap-3 overflow-hidden rounded-[1.35rem] border border-[#15EA3E]/25 bg-[linear-gradient(110deg,rgba(21,234,62,0.18),rgba(255,255,255,0.03))] p-3 active:scale-[0.99]"
-        >
-          <span className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[#15EA3E] bg-black text-[#15EA3E]">
-            <AfriZiaIcon name="chat" size={20} />
-            <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#15EA3E] text-black">
-              <AfriZiaIcon name="plus" size={11} />
+        <Link to="/chat?space=story" className="studio-story mt-3 flex items-center gap-3">
+          <span className="studio-story-ring">
+            <ScopeGlyph glyph="chat" icon="chat" />
+            <span className="studio-story-plus">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
             </span>
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-black text-white">Publier une Story</span>
-            <span className="mt-0.5 block truncate text-[10px] font-semibold text-white/50">Photo, vidéo ou texte pour 24 h · dans ZikChat</span>
+            <span className="studio-card-title block">Publier une story</span>
+            <span className="studio-card-sub block truncate">Photo, vidéo ou texte · 24 h</span>
           </span>
-          <span className="shrink-0 rounded-full bg-[#15EA3E] px-2.5 py-1 text-[8px] font-black uppercase tracking-wider text-black">ZikChat</span>
+          <span className="studio-story-pill">ZikChat</span>
         </Link>
 
-        <section className="mt-5 rounded-[1.35rem] border border-white/10 bg-white/[0.035] p-4">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/42">Publier pour</p>
-          <div className="mt-3 grid grid-cols-4 gap-2">
-            {moduleScopes.map((scope) => {
-              const allowed = !scope.requiredAccount || hasAccountAccess(profile, scope.requiredAccount);
-              const route = allowed
-                ? scope.route
-                : `/profile?panel=business&request=${scope.requiredAccount}`;
-
-              return (
-                <Link key={scope.label} to={route} className={cn(
-                  'flex flex-col items-center gap-2 rounded-2xl border px-1.5 py-3 text-center active:scale-[0.98]',
-                  allowed ? 'border-white/10 bg-black/22' : 'border-amber-300/18 bg-amber-300/[0.06]'
-                )}>
-                  {scope.image ? (
-                    <img src={scope.image} alt="" className={cn('h-6 w-6 object-contain', !allowed && 'opacity-70')} />
-                  ) : (
-                    <AfriZiaIcon name={scope.icon} size={18} className={allowed ? 'text-[#15EA3E]' : 'text-amber-200'} />
-                  )}
-                  <span className="max-w-full truncate text-[9px] font-black text-white/58">{scope.label}</span>
-                </Link>
-              );
-            })}
-          </div>
-        </section>
+        <p className="studio-section-label mt-5">Publier pour</p>
+        <div className="scrollbar-hide -mx-4 mt-2.5 flex gap-2 overflow-x-auto px-4 pb-1">
+          {[...studioScopes, ...extraScopes.map((scope) => ({ ...scope, glyph: undefined, tone: undefined }))].map((scope, index) => {
+            const allowed = !scope.requiredAccount || hasAccountAccess(profile, scope.requiredAccount);
+            const route = allowed ? scope.route : `/profile?panel=business&request=${scope.requiredAccount}`;
+            return (
+              <Link
+                key={scope.label}
+                to={route}
+                className={cn('studio-scope', index === 0 && 'is-active', scope.tone === 'gold' && 'is-gold', !allowed && 'is-locked')}
+              >
+                {scope.glyph ? (
+                  <ScopeGlyph glyph={scope.glyph} icon={scope.icon} />
+                ) : scope.image ? (
+                  <img loading="lazy" decoding="async" src={scope.image} alt="" className="h-6 w-6 object-contain" />
+                ) : (
+                  <AfriZiaIcon name={scope.icon} size={20} />
+                )}
+                <span className="max-w-full truncate">{scope.label}</span>
+              </Link>
+            );
+          })}
+        </div>
       </section>
     </main>
   );

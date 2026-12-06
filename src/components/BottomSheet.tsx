@@ -50,7 +50,7 @@ export default function BottomSheet() {
     try {
       const checkoutUser = user || await ensureAnonymousPurchaseSession();
       if (checkoutUser.isAnonymous && paymentMode === 'afrispay') {
-        throw new Error('Utilise Mobile Money ou crée un compte pour payer avec AfriSpay.');
+        throw new Error('Utilise Mobile Money ou crée un compte pour payer avec ZikPay.');
       }
 
       const result = await completeCommerceOrder({
@@ -226,7 +226,7 @@ export default function BottomSheet() {
                 </div>
                 
                 <div className="flex gap-4 items-center p-4 bg-[#0A0A0A] rounded-xl border border-gray-800">
-                  <img src={selectedProduct.imageUrl} alt={selectedProduct.name} className="w-16 h-16 rounded-lg object-cover" />
+                  <img loading="lazy" decoding="async" src={selectedProduct.imageUrl} alt={selectedProduct.name} className="w-16 h-16 rounded-lg object-cover" />
                   <div className="flex flex-col flex-1">
                      <span className="text-gray-500 text-[10px] font-bold uppercase tracking-wider">{selectedProduct.seller}</span>
                      <span className="text-[#e0e0e0] font-medium text-sm leading-tight mt-1">{selectedProduct.name}</span>
@@ -239,7 +239,7 @@ export default function BottomSheet() {
 
                 <div className="flex justify-between p-4 bg-[#0A0A0A] rounded-xl mt-2 border border-gray-800">
                    <div className="flex flex-col">
-                      <span className="text-gray-500 text-[10px] uppercase tracking-wider">Mon AfriSpay</span>
+                      <span className="text-gray-500 text-[10px] uppercase tracking-wider">Mon ZikPay</span>
                       <span className="text-[#FFFFFF] font-mono text-sm mt-1">{formatPrice(balance, currency)}</span>
                    </div>
                    <div className="flex items-center">
@@ -269,7 +269,7 @@ export default function BottomSheet() {
 
                 <div className={`grid gap-2 ${isPhysicalProduct ? 'grid-cols-3' : 'grid-cols-2'}`}>
                   {[
-                    { id: 'afrispay', label: 'Mon AfriSpay', body: 'Paiement instantané' },
+                    { id: 'afrispay', label: 'Mon ZikPay', body: 'Paiement instantané' },
                     { id: 'mobile_money', label: 'Mobile Money', body: 'Depuis ton numéro' },
                     ...(isPhysicalProduct ? [{ id: 'delivery', label: 'À la livraison', body: 'Facture sécurisée' }] : [])
                   ].map((mode) => (
@@ -285,7 +285,7 @@ export default function BottomSheet() {
                       }`}
                     >
                       <p className="text-[10px] font-black uppercase tracking-wider">{mode.label}</p>
-                      <p className="mt-1 text-[9px] font-semibold text-white/40">{mode.id === 'afrispay' && isGuestCheckout ? 'Compte AfriSpay requis' : mode.body}</p>
+                      <p className="mt-1 text-[9px] font-semibold text-white/40">{mode.id === 'afrispay' && isGuestCheckout ? 'Compte ZikPay requis' : mode.body}</p>
                     </button>
                   ))}
                 </div>
@@ -327,7 +327,7 @@ export default function BottomSheet() {
                        ? `Créer facture • ${formatPrice(totalAmount, selectedProduct.currency)}`
                        : paymentMode === 'mobile_money'
                          ? `Payer avec Mobile Money • ${formatPrice(totalAmount, selectedProduct.currency)}`
-                         : totalAmount === 0 ? 'Confirmer gratuitement' : `Payer avec mon AfriSpay • ${formatPrice(totalAmount, selectedProduct.currency)}`}
+                         : totalAmount === 0 ? 'Confirmer gratuitement' : `Payer avec mon ZikPay • ${formatPrice(totalAmount, selectedProduct.currency)}`}
                 </button>
               </div>
             )}

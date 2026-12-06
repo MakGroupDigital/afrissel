@@ -160,7 +160,7 @@ function Avatar({ title, src, size = 'md' }: { title: string; src?: string; size
       size === 'lg' && 'h-14 w-14'
     )}>
       {src ? (
-        <img src={src} alt={title} className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src={src} alt={title} className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[#15EA3E]/10 text-xs font-black text-[#15EA3E]">
           {getInitials(title)}
@@ -197,59 +197,160 @@ function ChatSpaceIcon({ id, icon, active }: { id: ChatSpace; icon: AfriZiaIconN
   );
 }
 
-function ThreadRow({ thread, active, currentUserId, onOpen }: { key?: React.Key; thread: AfriChatThread; active: boolean; currentUserId?: string; onOpen: () => void }) {
+const ZIK_AVATAR_TONES = ['is-green', 'is-blue', 'is-orange', 'is-purple', 'is-pink', 'is-yellow'];
+const getZikAvatarTone = (seed: string) => {
+  let hash = 0;
+  for (let index = 0; index < seed.length; index += 1) hash = (hash * 31 + seed.charCodeAt(index)) | 0;
+  return ZIK_AVATAR_TONES[Math.abs(hash) % ZIK_AVATAR_TONES.length];
+};
+const isSquareThread = (thread: AfriChatThread) => ['group', 'village', 'kyaghanda', 'support'].includes(thread.type || '') || Boolean(thread.productId);
+// Icône d'aperçu déduite du dernier message (vocal, facture, photo...).
+const getThreadPreviewIcon = (text = ''): AfriZiaIconName | null => {
+  const value = text.toLowerCase();
+  if (!value) return null;
+  if (value.includes('vocal')) return 'mic';
+  if (/facture|paiement|payé|zikpay/.test(value)) return 'pay';
+  if (/commande|livraison/.test(value)) return 'order';
+  if (/photo|image/.test(value)) return 'gallery';
+  if (/vidéo|video/.test(value)) return 'video';
+  if (/position|localisation/.test(value)) return 'location';
+  if (/fichier|document/.test(value)) return 'file';
+  return null;
+};
+
+function ZikPinIcon({ size = 13 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+      <path d="M12 14v6" />
+    </svg>
+  );
+}
+
+function ZikAvatar({ thread, size = 'md' }: { thread: AfriChatThread; size?: 'sm' | 'md' }) {
+  return (
+    <span className={cn('zikchat-avatar', size === 'sm' && 'is-sm', isSquareThread(thread) && 'is-square', !thread.avatarURL && getZikAvatarTone(thread.title || thread.id))}>
+      {thread.avatarURL ? (
+        <img loading="lazy" decoding="async" src={thread.avatarURL} alt={thread.title} />
+      ) : thread.type === 'support' || (thread.productId && !thread.type) ? (
+        <AfriZiaIcon name="cart" size={size === 'sm' ? 15 : 19} />
+      ) : (
+        getInitials(thread.title)
+      )}
+    </span>
+  );
+}
+
+// Appui long (ou clic droit) pour épingler une discussion.
+const useLongPress = (onLongPress?: () => void) => {
+  const timer = React.useRef<number | null>(null);
+  const fired = React.useRef(false);
+  const clear = () => {
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = null;
+  };
+  return {
+    fired,
+    handlers: onLongPress ? {
+      onPointerDown: (event: React.PointerEvent) => {
+        fired.current = false;
+        clear();
+        if (event.button !== 0) return;
+        timer.current = window.setTimeout(() => {
+          timer.current = null;
+          fired.current = true;
+          onLongPress();
+        }, 550);
+      },
+      onPointerUp: clear,
+      onPointerLeave: clear,
+      onPointerCancel: clear,
+      onContextMenu: (event: React.MouseEvent) => {
+        event.preventDefault();
+        // Sur Android l'appui long déclenche aussi contextmenu : une seule bascule.
+        if (fired.current) return;
+        clear();
+        fired.current = true;
+        onLongPress();
+      }
+    } : {}
+  };
+};
+
+function ThreadRow({ thread, active, currentUserId, onOpen, pinned = false, onTogglePin }: { key?: React.Key; thread: AfriChatThread; active: boolean; currentUserId?: string; onOpen: () => void; pinned?: boolean; onTogglePin?: () => void }) {
   const unreadCount = Number(thread.unreadCount || 0);
   const isConnected = Boolean(thread.participantOnline);
   const isMineLastMessage = Boolean(currentUserId && thread.lastMessageSenderId === currentUserId);
   const lastMessageStatus = isMineLastMessage ? thread.lastMessageStatus : undefined;
+  const previewIcon = getThreadPreviewIcon(thread.lastMessage);
+  const { fired, handlers } = useLongPress(onTogglePin);
 
   return (
     <button
       type="button"
-      onClick={onOpen}
-      className={cn(
-        'africhat-thread-row flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-colors',
-        active
-          ? 'border-[#15EA3E]/40 bg-[#15EA3E]/10'
-          : 'border-gray-900 bg-[#050505] hover:border-gray-700 hover:bg-[#0A0A0A]'
-      )}
+      onClick={() => {
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
+        onOpen();
+      }}
+      {...handlers}
+      className={cn('africhat-thread-row zikchat-row', active && 'is-active', unreadCount > 0 && 'is-unread')}
     >
       <span className="relative shrink-0">
-        <Avatar title={thread.title} src={thread.avatarURL} />
-        {isConnected && (
-          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-black bg-[#15EA3E] shadow-[0_0_8px_rgba(21,234,62,0.7)]" aria-label="En ligne" />
-        )}
+        <ZikAvatar thread={thread} />
+        {isConnected && <span className="zikchat-online" aria-label="En ligne" />}
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <p className="truncate text-sm font-black text-white">{thread.title}</p>
-          </div>
-          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-gray-600">
-            {formatChatTime(thread.lastMessageAt)}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-1.5">
+          <span className="zikchat-row-name truncate">{thread.title}</span>
+          {pinned && <span className="zikchat-row-pin" aria-label="Épinglée"><ZikPinIcon size={11} /></span>}
+        </span>
+        <span className="zikchat-row-preview mt-1 flex min-w-0 items-center gap-1.5">
+          {previewIcon && <AfriZiaIcon name={previewIcon} size={13} className="shrink-0" />}
+          <span className="truncate">{thread.lastMessage || 'Aucun message pour le moment'}</span>
+        </span>
+      </span>
+      <span className="flex shrink-0 flex-col items-end gap-1.5 self-stretch py-0.5">
+        <span className="zikchat-row-time">{formatChatTime(thread.lastMessageAt)}</span>
+        {unreadCount > 0 ? (
+          <span className="zikchat-badge">{unreadCount}</span>
+        ) : lastMessageStatus ? (
+          <span className={cn('zikchat-ticks', lastMessageStatus === 'read' && 'is-read')} aria-label={lastMessageStatus === 'read' ? 'Lu' : 'Envoyé'}>
+            <MessageStatusTicks status={lastMessageStatus} />
           </span>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-3">
-          <p className="truncate text-xs text-gray-500">{thread.lastMessage || 'Aucun message pour le moment'}</p>
-          {unreadCount > 0 ? (
-            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#15EA3E] px-1.5 text-[10px] font-black text-black">
-              {unreadCount}
-            </span>
-          ) : lastMessageStatus ? (
-            <span className={cn(
-              'inline-flex shrink-0 items-center gap-1 text-[9px] font-black uppercase tracking-wide',
-              lastMessageStatus === 'read' ? 'text-[#15EA3E]/80' : 'text-white/42'
-            )}>
-              <MessageStatusTicks status={lastMessageStatus} />
-              {lastMessageStatus === 'read' ? 'Lu' : 'Envoyé'}
-            </span>
-          ) : thread.lastMessage ? (
-            <span className="inline-flex shrink-0 items-center gap-1 text-[9px] font-black uppercase tracking-wide text-white/24">
-              <MessageStatusTicks status={undefined} />
-            </span>
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+      </span>
+    </button>
+  );
+}
+
+function PinnedThreadCard({ thread, featured, onOpen, onUnpin }: { key?: React.Key; thread: AfriChatThread; featured: boolean; onOpen: () => void; onUnpin: () => void }) {
+  const previewIcon = getThreadPreviewIcon(thread.lastMessage);
+  const { fired, handlers } = useLongPress(onUnpin);
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        if (fired.current) {
+          fired.current = false;
+          return;
+        }
+        onOpen();
+      }}
+      {...handlers}
+      className={cn('zikchat-pin-card', featured && 'is-featured')}
+    >
+      <span className="flex items-start justify-between gap-2">
+        <ZikAvatar thread={thread} size="sm" />
+        <span className="zikchat-row-time">{formatChatTime(thread.lastMessageAt)}</span>
+      </span>
+      <span className="zikchat-pin-name mt-2.5 block truncate">{thread.title}</span>
+      <span className="zikchat-row-preview mt-1 flex min-w-0 items-center gap-1">
+        {previewIcon && <AfriZiaIcon name={previewIcon} size={12} className="shrink-0" />}
+        <span className="truncate">{thread.lastMessage || 'Aucun message'}</span>
+      </span>
     </button>
   );
 }
@@ -382,7 +483,7 @@ function VoiceLineMessage({ src, isMine, avatarURL, senderName }: { src: string;
     )}>
       <span className="relative shrink-0">
         {avatarURL ? (
-          <img src={avatarURL} alt="" className="h-10 w-10 rounded-full object-cover" />
+          <img loading="lazy" decoding="async" src={avatarURL} alt="" className="h-10 w-10 rounded-full object-cover" />
         ) : (
           <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#15EA3E]/15 text-sm font-black text-[#15EA3E]">
             {(senderName || 'A').slice(0, 1).toUpperCase()}
@@ -581,12 +682,12 @@ function MessageBubble({
           </div>
         ) : isImage ? (
           <a href={message.mediaUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-            <img src={message.mediaUrl} alt={message.fileName || 'Photo ZikChat'} className="max-h-72 w-full object-cover" />
+            <img loading="lazy" decoding="async" src={message.mediaUrl} alt={message.fileName || 'Photo ZikChat'} className="max-h-72 w-full object-cover" />
             {message.text && <span className="block px-3 py-2 text-[12px] font-semibold text-white/70">{message.text}</span>}
           </a>
         ) : isVideo ? (
           <div className="overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-            <video src={message.mediaUrl} controls playsInline className="max-h-72 w-full bg-black object-cover" />
+            <video src={message.mediaUrl} controls playsInline preload="metadata" className="max-h-72 w-full bg-black object-cover" />
             {message.text && <p className="px-3 py-2 text-[12px] font-semibold text-white/70">{message.text}</p>}
           </div>
         ) : isAudio ? (
@@ -646,12 +747,12 @@ function MessageBubble({
             Produit: {message.productId}
           </p>
         )}
-        <div className={cn('mt-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wide', isMine ? 'justify-end text-[#15EA3E]/70' : 'text-gray-600')}>
+        <div className={cn('mt-2 flex flex-wrap items-center justify-end gap-x-2 gap-y-1 text-[10px] font-bold uppercase tracking-wide', isMine ? 'text-[#15EA3E]/70' : 'text-gray-600')}>
           {canTranslate && (
             <button
               type="button"
               onClick={() => setShowTranslation((current) => !current)}
-              className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/18 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-white/55"
+              className="mr-auto inline-flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/18 px-2 py-1 text-[9px] font-black uppercase tracking-wider text-white/55"
             >
               <AfriZiaIcon name="language" size={11} />
               {showTranslation ? 'Masquer' : 'Traduire'}
@@ -659,8 +760,10 @@ function MessageBubble({
           )}
           {pinned && <span aria-label="Épinglé" title="Épinglé">📌</span>}
           {important && <AfriZiaIcon name="star" size={11} className="fill-current text-[#FFD84D]" />}
-          <span>{formatChatTime(message.createdAt)}</span>
-          {isMine && <MessageStatusTicks status={message.status} />}
+          <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+            {formatChatTime(message.createdAt)}
+            {isMine && <MessageStatusTicks status={message.status} />}
+          </span>
         </div>
       </div>
     </div>
@@ -705,9 +808,10 @@ type ChatLocalPrefs = {
   hidden: Record<string, true>;
   muted: Record<string, true>;
   clearedAt: Record<string, number>;
+  pinnedThreads: Record<string, true>;
 };
 const CHAT_LOCAL_PREFS_KEY = 'afrizia:chat-local-prefs';
-const emptyChatPrefs = (): ChatLocalPrefs => ({ pinned: {}, important: {}, hidden: {}, muted: {}, clearedAt: {} });
+const emptyChatPrefs = (): ChatLocalPrefs => ({ pinned: {}, important: {}, hidden: {}, muted: {}, clearedAt: {}, pinnedThreads: {} });
 const readChatLocalPrefs = (uid?: string): ChatLocalPrefs => {
   try {
     const parsed = JSON.parse(window.localStorage.getItem(`${CHAT_LOCAL_PREFS_KEY}:${uid || 'guest'}`) || '{}') as Partial<ChatLocalPrefs>;
@@ -2373,6 +2477,18 @@ export default function ChatRoom() {
       && (!search || `${message.text} ${message.fileName || ''}`.toLowerCase().includes(search))
     ));
   }, [activeThreadKey, chatPrefs.clearedAt, chatPrefs.hidden, messageSearch, messages]);
+  const pinnedThreadIds = chatPrefs.pinnedThreads || {};
+  const pinnedThreads = threads.filter((thread) => pinnedThreadIds[thread.id]);
+  const toggleThreadPin = (thread: AfriChatThread) => {
+    const wasPinned = Boolean(pinnedThreadIds[thread.id]);
+    updateChatPrefs((current) => {
+      const nextPinned = { ...(current.pinnedThreads || {}) };
+      if (nextPinned[thread.id]) delete nextPinned[thread.id];
+      else nextPinned[thread.id] = true;
+      return { ...current, pinnedThreads: nextPinned };
+    });
+    showActionStatus(wasPinned ? 'Discussion désépinglée.' : 'Discussion épinglée en haut de ZikChat.', 'success', true);
+  };
   const activePinned = activeThreadKey ? chatPrefs.pinned[activeThreadKey] : undefined;
   const importantEntries: Array<[string, ChatLocalPrefs['important'][string]]> = Object.entries(chatPrefs.important);
   const activeImportantMessages = importantEntries.filter(([, item]) => item.threadId === activeThreadKey);
@@ -2700,7 +2816,7 @@ export default function ChatRoom() {
             <section className="mb-4 overflow-hidden rounded-[1.6rem] border border-[#15EA3E]/22 bg-[#071007] shadow-[0_18px_44px_rgba(0,0,0,0.28)]">
               <div className="relative min-h-32 p-4">
                 {(activeThread.productImage || activeThread.avatarURL) && (
-                  <img src={activeThread.productImage || activeThread.avatarURL} alt="" className="absolute inset-0 h-full w-full object-cover opacity-22" />
+                  <img loading="lazy" decoding="async" src={activeThread.productImage || activeThread.avatarURL} alt="" className="absolute inset-0 h-full w-full object-cover opacity-22" />
                 )}
                 <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.86),rgba(0,0,0,0.5)),radial-gradient(circle_at_12%_20%,rgba(21,234,62,0.28),transparent_36%)]" />
                 <div className="relative z-10 flex items-start gap-3">
@@ -2728,7 +2844,7 @@ export default function ChatRoom() {
                   ))}
                 </div>
                 <div className="relative z-10 mt-3 flex items-center gap-3 rounded-2xl border border-white/10 bg-black/24 p-2">
-                  <img
+                  <img loading="lazy" decoding="async"
                     src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${encodeURIComponent(activeVillageInviteLink)}`}
                     alt="QR Village"
                     className="h-14 w-14 shrink-0 rounded-xl bg-white p-1"
@@ -3244,7 +3360,7 @@ export default function ChatRoom() {
                     <a key={message.id} href={message.mediaUrl} target="_blank" rel="noreferrer" className="relative aspect-square overflow-hidden rounded-xl bg-white/5">
                       {message.type === 'video'
                         ? <video src={message.mediaUrl} muted playsInline preload="metadata" className="h-full w-full object-cover" />
-                        : <img src={message.mediaUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                        : <img decoding="async" src={message.mediaUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
                       {message.type === 'video' && <span className="absolute right-1 top-1 rounded-full bg-black/60 p-1 text-white"><AfriZiaIcon name="play" size={10} /></span>}
                     </a>
                   ))}
@@ -3465,61 +3581,41 @@ export default function ChatRoom() {
   }
 
   return (
-    <div className="africhat-home relative flex h-full min-h-0 flex-col bg-black">
-      <div className="africhat-home-header sticky top-0 z-30 shrink-0 border-b border-gray-900 bg-black/95 px-4 pb-3 pt-3 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setChatSheet('menu')}
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white/75 hover:text-[#15EA3E]"
-              aria-label="Menu ZikChat"
-            >
-              <AfriZiaIcon name="menu" size={19} />
-            </button>
-            <div className="min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ZikChat</p>
-              <h1 className="mt-0.5 truncate text-xl font-black tracking-tight text-white">Messages</h1>
-            </div>
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-[#15EA3E] text-black shadow-[0_12px_28px_rgba(21,234,62,0.24)]"
-              type="button"
-              onClick={() => (activeSpace === 'chat' ? setChatSheet('plus') : handlePrimaryChatAction())}
-              aria-label="Nouveau : contact, Kyaghanda, village"
-            >
-              <AfriZiaIcon name="plus" size={17} />
-            </button>
-            <button
-              className={cn('flex h-10 w-10 items-center justify-center rounded-full transition-colors', homeSearchOpen ? 'text-[#15EA3E]' : 'text-white/70 hover:text-[#15EA3E]')}
-              type="button"
-              onClick={() => {
-                setHomeSearchOpen((current) => !current);
-                if (homeSearchOpen) setQuery('');
-              }}
-              aria-label="Rechercher"
-            >
-              <AfriZiaIcon name="search" size={17} />
-            </button>
-            <button
-              className="flex h-10 w-8 items-center justify-center rounded-full text-white/70 transition-colors hover:text-[#15EA3E]"
-              type="button"
-              onClick={() => setChatSheet('more')}
-              aria-label="Plus d’options"
-            >
-              <span className="flex flex-col gap-[3px]"><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /><span className="h-1 w-1 rounded-full bg-current" /></span>
-            </button>
-          </div>
+    <div className="africhat-home zikchat-home relative flex h-full min-h-0 flex-col">
+      <div className="zikchat-header sticky top-0 z-30 shrink-0 px-4 pb-3 pt-3">
+        <div className="flex items-center gap-2.5">
+          <button type="button" onClick={() => setChatSheet('menu')} className="zikchat-square-btn" aria-label="Menu ZikChat">
+            <AfriZiaIcon name="menu" size={18} />
+          </button>
+          <h1 className="zikchat-title min-w-0 flex-1 truncate">Zik<span>Chat</span></h1>
+          <button
+            type="button"
+            onClick={() => {
+              setHomeSearchOpen((current) => !current);
+              if (homeSearchOpen) setQuery('');
+            }}
+            className={cn('zikchat-square-btn', homeSearchOpen && 'is-on')}
+            aria-label="Rechercher"
+          >
+            <AfriZiaIcon name="search" size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => (activeSpace === 'chat' ? setChatSheet('plus') : handlePrimaryChatAction())}
+            className="zikchat-square-btn is-green"
+            aria-label="Nouveau : contact, Kyaghanda, village"
+          >
+            <AfriZiaIcon name="plus" size={18} />
+          </button>
         </div>
         {homeSearchOpen && (
-          <label className="mt-3 flex h-10 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-3">
-            <AfriZiaIcon name="search" size={14} className="text-white/40" />
-            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher une discussion, un contact, un village..." className="min-w-0 flex-1 bg-transparent text-xs font-semibold text-white outline-none placeholder:text-white/30" />
-            {query && <button type="button" onClick={() => setQuery('')} className="text-white/45" aria-label="Effacer"><AfriZiaIcon name="close" size={12} /></button>}
+          <label className="zikchat-search mt-3 flex h-11 items-center gap-2 px-3.5">
+            <AfriZiaIcon name="search" size={14} />
+            <input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Rechercher une discussion, un contact, un village..." className="min-w-0 flex-1 bg-transparent text-xs font-semibold outline-none" />
+            {query && <button type="button" onClick={() => setQuery('')} aria-label="Effacer"><AfriZiaIcon name="close" size={12} /></button>}
           </label>
         )}
-        <nav className="mt-3 grid grid-cols-5 gap-1" aria-label="Espaces ZikChat">
+        <nav className="zikchat-tabs mt-3 grid grid-cols-5 gap-1 p-1.5" aria-label="Espaces ZikChat">
           {[...chatSpaces.map((space) => ({ ...space, menu: false })), { id: 'menu' as const, label: 'Menus', icon: 'menu' as AfriZiaIconName, menu: true }].map((space) => {
             const active = !space.menu && activeSpace === space.id;
             return (
@@ -3527,64 +3623,76 @@ export default function ChatRoom() {
                 key={space.id}
                 type="button"
                 onClick={() => (space.menu ? setChatSheet('menu') : setActiveSpace(space.id as ChatSpace))}
-                className={cn(
-                  'flex min-w-0 flex-col items-center gap-0.5 rounded-xl py-1.5 transition-colors',
-                  active ? 'bg-[#15EA3E] text-black' : 'bg-white/[0.04] text-white/55'
-                )}
+                className={cn('zikchat-tab', active && 'is-active')}
+                aria-current={active ? 'page' : undefined}
               >
-                <AfriZiaIcon name={space.icon} size={16} />
-                <span className="max-w-full truncate text-[9px] font-black uppercase tracking-[0.06em]">{space.label}</span>
+                <AfriZiaIcon name={space.icon} size={17} />
+                <span className="max-w-full truncate">{space.label}</span>
               </button>
             );
           })}
         </nav>
       </div>
 
-      <div className="africhat-space-controls shrink-0 border-b border-gray-900 px-4 py-3">
-        <div className="africhat-mode-switch grid grid-cols-2 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
-          {[
-            { id: 'social' as const, label: 'Mode social' },
-            { id: 'pro' as const, label: 'Mode pro' }
-          ].map((mode) => (
-            <button
-              key={mode.id}
-              type="button"
-              onClick={() => setChatMode(mode.id)}
-              className={cn(
-                'rounded-xl px-3 py-2 text-[10px] font-black uppercase tracking-[0.14em] transition-colors',
-                chatMode === mode.id ? 'bg-[#15EA3E] text-black' : 'text-white/45'
-              )}
-            >
-              {mode.label}{modeThreadCounts[mode.id] ? ` (${modeThreadCounts[mode.id]})` : ''}
-            </button>
-          ))}
-        </div>
-        {activeSpace === 'chat' && (
-          <div className="scrollbar-hide mt-3 flex gap-2 overflow-x-auto">
+      {activeSpace === 'chat' && (
+        <div className="zikchat-controls shrink-0 px-4 pb-2 pt-1">
+          {pinnedThreads.length > 0 && (
+            <section className="mb-3" aria-label="Discussions épinglées">
+              <p className="zikchat-section-label mb-2 flex items-center gap-1.5"><ZikPinIcon size={12} /> Épinglés</p>
+              <div className="scrollbar-hide -mx-4 flex gap-2.5 overflow-x-auto px-4">
+                {pinnedThreads.map((thread, index) => (
+                  <PinnedThreadCard
+                    key={thread.id}
+                    thread={thread}
+                    featured={index === 0}
+                    onOpen={() => openThread(thread)}
+                    onUnpin={() => toggleThreadPin(thread)}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
+          <div className="scrollbar-hide flex items-center gap-2 overflow-x-auto">
+            <div className="zikchat-mode flex shrink-0 p-1">
+              {[
+                { id: 'social' as const, label: 'Social' },
+                { id: 'pro' as const, label: 'Pro' }
+              ].map((mode) => (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setChatMode(mode.id)}
+                  className={cn('zikchat-mode-btn', chatMode === mode.id && 'is-active')}
+                >
+                  {mode.label}
+                  <span className="zikchat-mode-count">{modeThreadCounts[mode.id]}</span>
+                </button>
+              ))}
+            </div>
             {[
-              { id: 'all' as const, label: 'Tout' },
-              { id: 'unread' as const, label: 'Non lu' },
-              { id: 'read' as const, label: 'Lu' },
+              { id: 'unread' as const, label: 'Non lus' },
               { id: 'groups' as const, label: 'Groupes' },
+              { id: 'read' as const, label: 'Lus' },
               { id: 'contacts' as const, label: 'Contacts' }
             ].map((filter) => (
               <button
                 key={filter.id}
                 type="button"
-                onClick={() => setChatFilter(filter.id)}
-                className={cn(
-                  'africhat-filter-chip shrink-0 rounded-full px-3 py-2 text-[10px] font-black uppercase tracking-[0.12em] transition-colors',
-                  chatFilter === filter.id ? 'bg-white text-black' : 'bg-white/[0.055] text-white/48'
-                )}
+                onClick={() => setChatFilter(chatFilter === filter.id ? 'all' : filter.id)}
+                className={cn('zikchat-chip', chatFilter === filter.id && 'is-active')}
+                aria-pressed={chatFilter === filter.id}
               >
                 {filter.label}
               </button>
             ))}
           </div>
-        )}
-      </div>
+          {pinnedThreads.length === 0 && threads.length > 0 && (
+            <p className="zikchat-hint mt-2">Astuce : appui long sur une discussion pour l’épingler en haut.</p>
+          )}
+        </div>
+      )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-4">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-28 pt-2">
         {error && (
           <div className="mb-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-3 text-xs font-medium text-red-200">
             {error}
@@ -3684,6 +3792,8 @@ export default function ChatRoom() {
                   active={thread.id === activeThreadId}
                   currentUserId={user?.uid}
                   onOpen={() => openThread(thread)}
+                  pinned={Boolean(pinnedThreadIds[thread.id])}
+                  onTogglePin={() => toggleThreadPin(thread)}
                 />
               ))
             ) : (
@@ -3708,7 +3818,7 @@ export default function ChatRoom() {
               {filteredKialandaThreads.length ? (
                 <div className="space-y-2">
                   {filteredKialandaThreads.map((thread) => (
-                    <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} currentUserId={user?.uid} onOpen={() => openThread(thread)} />
+                    <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} currentUserId={user?.uid} onOpen={() => openThread(thread)} pinned={Boolean(pinnedThreadIds[thread.id])} onTogglePin={() => toggleThreadPin(thread)} />
                   ))}
                 </div>
               ) : (
@@ -3741,7 +3851,7 @@ export default function ChatRoom() {
                   </button>
                 </div>
                 {filteredVillageThreads.map((thread) => (
-                  <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} currentUserId={user?.uid} onOpen={() => openThread(thread)} />
+                  <ThreadRow key={thread.id} thread={thread} active={thread.id === activeThreadId} currentUserId={user?.uid} onOpen={() => openThread(thread)} pinned={Boolean(pinnedThreadIds[thread.id])} onTogglePin={() => toggleThreadPin(thread)} />
                 ))}
               </div>
             ) : (
@@ -3817,7 +3927,7 @@ export default function ChatRoom() {
                   {storyFile?.type.startsWith('video/') ? (
                     <video src={storyPreview} controls playsInline className="h-48 w-full object-cover" />
                   ) : (
-                    <img src={storyPreview} alt="" className="h-48 w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={storyPreview} alt="" className="h-48 w-full object-cover" />
                   )}
                 </div>
               )}
@@ -3872,7 +3982,7 @@ export default function ChatRoom() {
                           <button key={authorId} type="button" onClick={() => openStoryViewer(latest)} className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left hover:bg-white/[0.04]">
                             <span className="relative shrink-0 rounded-full border-2 border-[#15EA3E] p-0.5">
                               {latest.authorAvatar ? (
-                                <img src={latest.authorAvatar} alt="" className="h-11 w-11 rounded-full object-cover" />
+                                <img loading="lazy" decoding="async" src={latest.authorAvatar} alt="" className="h-11 w-11 rounded-full object-cover" />
                               ) : (
                                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#15EA3E]/10 text-xs font-black text-[#15EA3E]">{getInitials(latest.authorName)}</span>
                               )}
@@ -4009,7 +4119,8 @@ export default function ChatRoom() {
             { label: 'Appareils connectés', icon: 'app', onClick: () => navigate('/profile?panel=security') },
             { label: 'Paramètres', icon: 'settings', onClick: () => setShowChatSettings(true) },
             { label: chatMode === 'pro' ? 'Passer en mode social' : 'Passer en mode pro', icon: 'work', onClick: () => setChatMode(chatMode === 'pro' ? 'social' : 'pro') },
-            { label: 'Changer de compte', icon: 'account', onClick: () => navigate('/profile?panel=multiAccount') }
+            { label: 'Changer de compte', icon: 'account', onClick: () => navigate('/profile?panel=multiAccount') },
+            { label: 'Plus d’options', icon: 'settings', onClick: () => setChatSheet('more') }
           ]}
         />
       )}
@@ -4145,7 +4256,7 @@ export default function ChatRoom() {
             {activeStory.resourceType === 'video' ? (
               <video src={activeStory.mediaUrl} controls autoPlay playsInline className="h-full w-full object-contain" />
             ) : (
-              <img src={activeStory.mediaUrl} alt={activeStory.caption || activeStory.authorName} className="h-full w-full object-contain" />
+              <img loading="lazy" decoding="async" src={activeStory.mediaUrl} alt={activeStory.caption || activeStory.authorName} className="h-full w-full object-contain" />
             )}
           </div>
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.82),transparent_28%,transparent_62%,rgba(0,0,0,0.88))]" />

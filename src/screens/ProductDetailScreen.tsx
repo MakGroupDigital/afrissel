@@ -72,7 +72,7 @@ function PaymentMethodLogos() {
       <div className="mt-2 flex flex-wrap items-center gap-2">
         {paymentMethods.map((method) => (
           <div key={method.name} title={method.name} className="flex h-8 min-w-10 items-center justify-center overflow-hidden rounded-lg border border-white/10 bg-white px-2">
-            <img src={method.src} alt={method.name} className="h-5 max-w-10 object-contain" loading="lazy" />
+            <img decoding="async" src={method.src} alt={method.name} className="h-5 max-w-10 object-contain" loading="lazy" />
           </div>
         ))}
       </div>
@@ -118,7 +118,7 @@ const digitalDetailMeta: Record<string, {
     label: 'Formation digitale',
     icon: 'school',
     promise: 'Accès progressif aux modules, supports et ressources après paiement.',
-    steps: ['Paiement AfriSpay', 'Déblocage de l’accès', 'Suivi apprenant']
+    steps: ['Paiement ZikPay', 'Déblocage de l’accès', 'Suivi apprenant']
   },
   'E-book': {
     label: 'Livre digital',
@@ -276,7 +276,7 @@ function ProductGallery({ product }: { product: AfriMarketContent }) {
     <section>
       <div className="relative aspect-[4/5] overflow-hidden rounded-[1.8rem] border border-white/10 bg-[#050505]">
         <button type="button" onClick={() => setFullscreen(true)} className="h-full w-full cursor-zoom-in" aria-label="Afficher l’image en plein écran">
-          <img src={activeMedia.secureUrl || activeMedia.mediaUrl} alt={product.title} className="h-full w-full object-cover" />
+          <img loading="lazy" decoding="async" src={activeMedia.secureUrl || activeMedia.mediaUrl} alt={product.title} className="h-full w-full object-cover" />
         </button>
         <div className="absolute left-3 top-3 rounded-full bg-black/70 px-3 py-1 text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">
           {activeIndex + 1}/{media.length}
@@ -295,7 +295,7 @@ function ProductGallery({ product }: { product: AfriMarketContent }) {
                 index === activeIndex ? 'border-[#15EA3E]' : 'border-white/10'
               )}
             >
-              <img src={item.secureUrl || item.mediaUrl} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={item.secureUrl || item.mediaUrl} alt="" className="h-full w-full object-cover" />
             </button>
           ))}
         </div>
@@ -303,7 +303,7 @@ function ProductGallery({ product }: { product: AfriMarketContent }) {
       {fullscreen && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/95 p-4" role="dialog" aria-modal="true" onClick={() => setFullscreen(false)}>
           <button type="button" onClick={() => setFullscreen(false)} className="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white" aria-label="Fermer l’image"><AfriZiaIcon name="close" size={18} /></button>
-          <img src={activeMedia.secureUrl || activeMedia.mediaUrl} alt={product.title} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
+          <img loading="lazy" decoding="async" src={activeMedia.secureUrl || activeMedia.mediaUrl} alt={product.title} className="max-h-full max-w-full object-contain" onClick={(event) => event.stopPropagation()} />
         </div>
       )}
     </section>
@@ -557,7 +557,7 @@ export default function ProductDetailScreen() {
         profile,
         product: checkoutProduct
       });
-      setStatus('Prix Village partage dans AfriChat. Le vendeur peut suivre le groupé.');
+      setStatus('Prix Village partage dans ZikChat. Le vendeur peut suivre le groupé.');
       void result;
       navigate(`/chat?contact=${encodeURIComponent(product.authorId)}&name=${encodeURIComponent(product.authorName)}&status=${encodeURIComponent('Prix Village')}&avatar=${encodeURIComponent(product.authorAvatar || '')}`);
     } catch (error) {
@@ -680,7 +680,7 @@ export default function ProductDetailScreen() {
 
       await update(ref(realtimeDb), updates);
       setPurchaseVillage({ threadId, title, inviteLink, qrUrl, visibility: villageVisibility });
-      setVillageStatus('Village d’achat créé. Il apparaît maintenant dans AfriChat.');
+      setVillageStatus('Village d’achat créé. Il apparaît maintenant dans ZikChat.');
 
       if (payAfterCreation) {
         openCheckout(checkoutProduct, isZandofyDigital ? null : selectedDelivery);
@@ -898,7 +898,7 @@ export default function ProductDetailScreen() {
               {([
                 { label: 'Livraison', value: product.deliveryMode === 'link' ? 'Lien' : 'Fichier', icon: product.deliveryMode === 'link' ? 'lock' : 'file' },
                 { label: 'Boutique', value: product.storeName || product.authorName, icon: 'market' as const },
-                { label: 'Support', value: 'AfriChat', icon: 'chat' as const }
+                { label: 'Support', value: 'ZikChat', icon: 'chat' as const }
               ] as Array<{ label: string; value: string; icon: AfriZiaIconName }>).map((item) => (
                 <div key={item.label} className="rounded-2xl border border-white/10 bg-black/24 p-3 text-center">
                   <AfriZiaIcon name={item.icon} size={16} className="mx-auto text-[#15EA3E]" />
@@ -940,7 +940,7 @@ export default function ProductDetailScreen() {
             </div>
             <div className="rounded-[1.45rem] border border-white/10 bg-white/[0.045] p-4">
               <p className="text-[9px] font-black uppercase tracking-[0.2em] text-white/38">Lien public</p>
-              <img
+              <img loading="lazy" decoding="async"
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=8&data=${encodeURIComponent(productShareURL)}`}
                 alt="QR produit Zandofy"
                 className="mt-2 h-20 w-20 rounded-2xl bg-white p-1"
@@ -1009,7 +1009,7 @@ export default function ProductDetailScreen() {
           )}
 
           <Link to={storePath} className="mt-4 flex items-center gap-3 rounded-[1.5rem] border border-white/10 bg-white/[0.045] p-4 active:scale-[0.99]">
-            <img src={product.authorAvatar || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
+            <img loading="lazy" decoding="async" src={product.authorAvatar || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-black">{product.storeName || product.authorName}</p>
               <p className="mt-0.5 text-[11px] font-semibold text-white/42">Boutique Zandofy, support client et catalogue digital.</p>
@@ -1018,14 +1018,14 @@ export default function ProductDetailScreen() {
           </Link>
           <Link to={`/chat?contact=${encodeURIComponent(product.authorId)}&name=${encodeURIComponent(product.authorName)}&product=${encodeURIComponent(product.id)}`} className="mt-3 flex items-center justify-center gap-2 rounded-2xl border border-[#15EA3E]/25 bg-[#15EA3E]/10 py-3 text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">
             <AfriZiaIcon name="chat" size={15} />
-            Ouvrir AfriChat avec le vendeur
+            Ouvrir ZikChat avec le vendeur
           </Link>
 
           <section className="mt-4 rounded-[1.6rem] border border-white/10 bg-white/[0.045] p-4">
             <h2 className="text-sm font-black">Achat sécurisé</h2>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {[
-                { label: 'AfriSpay', icon: 'pay' as const },
+                { label: 'ZikPay', icon: 'pay' as const },
                 { label: 'Reçu', icon: 'order' as const },
                 { label: 'Support', icon: 'shield' as const }
               ].map((item) => (
@@ -1046,7 +1046,7 @@ export default function ProductDetailScreen() {
               <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
                 {relatedDigitalProducts.map((item) => (
                   <Link key={item.id} to={getZandofyProductPath(item)} className="w-[140px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
-                    <img src={item.coverURL || '/zandofyiconeapp.png'} alt={item.title} className="h-24 w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={item.coverURL || '/zandofyiconeapp.png'} alt={item.title} className="h-24 w-full object-cover" />
                     <div className="p-2.5">
                       <p className="line-clamp-2 text-[11px] font-black leading-tight">{item.title}</p>
                       <p className="mt-1 text-[10px] font-black text-[#15EA3E]">{formatMarketPrice(item.price || item.villagePrice, item.currency)}</p>
@@ -1242,7 +1242,7 @@ export default function ProductDetailScreen() {
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Village d’achat</p>
               <h2 className="mt-1 text-lg font-black leading-tight text-white">Achetez ensemble et payez moins !</h2>
               <p className="mt-1 text-xs font-semibold leading-relaxed text-white/50">
-                Crée un Village pour payer au Prix Village : le produit est placé dans un Village ZikChat. Invite par lien, QR code, email ou numéro, puis paie via AfriSpay.
+                Crée un Village pour payer au Prix Village : le produit est placé dans un Village ZikChat. Invite par lien, QR code, email ou numéro, puis paie via ZikPay.
               </p>
             </div>
           </div>
@@ -1309,7 +1309,7 @@ export default function ProductDetailScreen() {
           {purchaseVillage && (
             <div className="mt-4 rounded-[1.25rem] border border-white/10 bg-black/24 p-3">
               <div className="flex gap-3">
-                <img src={purchaseVillage.qrUrl} alt="QR Village" className="h-24 w-24 shrink-0 rounded-2xl border border-white/10 bg-white p-1" />
+                <img loading="lazy" decoding="async" src={purchaseVillage.qrUrl} alt="QR Village" className="h-24 w-24 shrink-0 rounded-2xl border border-white/10 bg-white p-1" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-black text-white">{purchaseVillage.title}</p>
                   <p className="mt-1 line-clamp-2 text-[10px] font-semibold text-white/45">{purchaseVillage.inviteLink}</p>
@@ -1522,9 +1522,9 @@ export default function ProductDetailScreen() {
         </section>
 
         <section className="mt-5 rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-4">
-          <h2 className="text-sm font-black">Paiement AfriSpay</h2>
+          <h2 className="text-sm font-black">Paiement ZikPay</h2>
           <p className="mt-1 text-xs font-semibold leading-relaxed text-white/48">
-            Paiement direct avec ton wallet AfriSpay. AfriCoin, FPP et vendeur sont notifiés après confirmation.
+            Paiement direct avec ton wallet ZikPay. AfriCoin, FPP et vendeur sont notifiés après confirmation.
           </p>
           <div className="mt-3 flex items-center gap-2 rounded-2xl bg-black/35 p-3">
             <AfriZiaIcon name="shield" size={18} className="text-[#15EA3E]" />
@@ -1538,7 +1538,7 @@ export default function ProductDetailScreen() {
           <div className="mt-3 space-y-2">
             {[
               { title: 'Produit → panier', body: 'Ajoute l’article, compare les options et garde ton panier disponible dans l’app.' },
-              { title: 'Paiement AfriSpay', body: 'Validation via wallet avec historique, AfriCoin et suivi des opérations.' },
+              { title: 'Paiement ZikPay', body: 'Validation via wallet avec historique, AfriCoin et suivi des opérations.' },
               { title: 'Commande → livraison Safari', body: 'Une commande confirmée crée le suivi vendeur/client et la livraison associée.' },
               { title: 'Chat vendeur/client', body: 'La discussion reste liée à l’achat pour négocier, confirmer ou demander un support.' }
             ].map((step, index) => (
@@ -1624,7 +1624,7 @@ export default function ProductDetailScreen() {
             <div className="flex gap-3 overflow-x-auto pb-1 scrollbar-hide">
               {relatedProducts.map((item) => (
                 <Link key={item.id} to={`/market/${item.id}`} className="w-[140px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
-                  <img src={item.coverURL || '/afrimarket.jpeg'} alt={item.title} className="h-24 w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={item.coverURL || '/afrimarket.jpeg'} alt={item.title} className="h-24 w-full object-cover" />
                   <div className="p-2.5">
                     <p className="line-clamp-2 text-[11px] font-black leading-tight">{item.title}</p>
                     <p className="mt-1 text-[10px] font-black text-[#15EA3E]">{formatMarketPrice(item.villagePrice || item.price, item.currency)}</p>

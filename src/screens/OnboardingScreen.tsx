@@ -23,7 +23,7 @@ const slides = [
   {
     kicker: 'Commerce social',
     title: 'Un seul compte, tout AfriZia.',
-    body: 'ABC, Market, AfriChat, AfriSpay et nos apps travaillent ensemble.',
+    body: 'ABC, Market, ZikChat, ZikPay et nos apps travaillent ensemble.',
     icon: 'market' as AfriZiaIconName,
     image: '/afrimarket.jpeg',
   },
@@ -70,7 +70,7 @@ export default function OnboardingScreen() {
               transition={{ duration: 0.35 }}
               className="h-56 w-56 overflow-hidden rounded-[2rem] border border-white/10 bg-black shadow-[0_0_50px_rgba(21,234,62,0.12)]"
             >
-              <img src={slide.image} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={slide.image} alt="" className="h-full w-full object-cover" />
             </motion.div>
           </AnimatePresence>
         </div>

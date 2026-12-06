@@ -1,5 +1,6 @@
 import React, { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { getVideoPosterURL } from '../lib/cloudinary';
 import {
   ChartColumn,
   Check,
@@ -152,7 +153,7 @@ function CreatorAvatar({ content }: { content: AfriMarketContent }) {
   return (
     <div className="h-10 w-10 overflow-hidden rounded-full border-2 border-white/80 bg-gray-900">
       {content.authorAvatar ? (
-        <img src={content.authorAvatar} alt={content.authorName} className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src={content.authorAvatar} alt={content.authorName} className="h-full w-full object-cover" />
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-[#15EA3E]/10 text-[10px] font-black text-[#15EA3E]">
           {initials}
@@ -205,6 +206,7 @@ function FeedMedia({
   videoRef,
   soundEnabled,
   isActive,
+  shouldLoad = true,
   isPausedByUser,
   playbackRate,
   showProgress,
@@ -214,6 +216,8 @@ function FeedMedia({
   videoRef: React.MutableRefObject<HTMLVideoElement | null>;
   soundEnabled: boolean;
   isActive: boolean;
+  /** Faux pour les publications éloignées : pas de lecteur vidéo, seulement l'image de couverture. */
+  shouldLoad?: boolean;
   isPausedByUser: boolean;
   playbackRate: number;
   showProgress: boolean;
@@ -262,11 +266,20 @@ function FeedMedia({
     return () => {
       video.pause();
     };
-  }, [isActive, isPausedByUser, isVideo, soundEnabled, firstMedia?.secureUrl, firstMedia?.mediaUrl, videoRef]);
+  }, [isActive, isPausedByUser, isVideo, shouldLoad, soundEnabled, firstMedia?.secureUrl, firstMedia?.mediaUrl, videoRef]);
 
   useEffect(() => {
     if (videoRef.current) videoRef.current.playbackRate = playbackRate;
   }, [playbackRate, videoRef]);
+
+  if (isVideo && !shouldLoad) {
+    const poster = getVideoPosterURL(firstMedia.secureUrl || firstMedia.mediaUrl);
+    return (
+      <div className="relative h-full w-full bg-black">
+        {poster && <img src={poster} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />}
+      </div>
+    );
+  }
 
   if (isVideo) {
     return (
@@ -316,7 +329,7 @@ function FeedMedia({
   }
 
   if (content.coverURL) {
-    return <img src={content.coverURL} alt={content.title} className="h-full w-full object-cover" />;
+    return <img loading="lazy" decoding="async" src={content.coverURL} alt={content.title} className="h-full w-full object-cover" />;
   }
 
   return (
@@ -378,6 +391,7 @@ function FeedItem({
   isLiked,
   isFavorited,
   isActive,
+  shouldLoadMedia = true,
   soundEnabled,
   playbackRate,
   likeBurstActive,
@@ -408,6 +422,7 @@ function FeedItem({
   isLiked: boolean;
   isFavorited: boolean;
   isActive: boolean;
+  shouldLoadMedia?: boolean;
   soundEnabled: boolean;
   playbackRate: number;
   likeBurstActive: boolean;
@@ -562,6 +577,7 @@ function FeedItem({
           videoRef={videoRef}
           soundEnabled={soundEnabled}
           isActive={isActive}
+          shouldLoad={shouldLoadMedia}
           isPausedByUser={isPausedByUser}
           playbackRate={playbackRate}
           showProgress={isVideo && controlsVisible && !isChromeHidden}
@@ -580,8 +596,8 @@ function FeedItem({
 
       {showEndCard && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-black/88 backdrop-blur-sm abc-end-card">
-          <img src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-20 w-20 object-contain" />
-          <img src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="mt-3 h-9 w-auto object-contain" />
+          <img loading="lazy" decoding="async" src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-20 w-20 object-contain" />
+          <img loading="lazy" decoding="async" src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="mt-3 h-9 w-auto object-contain" />
           <p className="mt-5 text-sm font-black text-white">{username}</p>
           <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.2em] text-[#15EA3E]">Créé sur AfriZia</p>
         </div>
@@ -1095,7 +1111,7 @@ function QuickPanelSheet({
             <div className="space-y-3">
               {cart.map((product) => (
                 <div key={product.id} className="flex gap-3 rounded-2xl border border-gray-900 bg-[#050505] p-3">
-                  <img src={product.imageUrl} alt={product.name} className="h-16 w-16 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={product.imageUrl} alt={product.name} className="h-16 w-16 rounded-xl object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-black text-white">{product.name}</p>
                     <p className="mt-1 truncate text-[10px] font-bold uppercase tracking-wide text-gray-500">{product.seller}</p>
@@ -1132,7 +1148,7 @@ function QuickPanelSheet({
           <div className="flex min-h-[170px] flex-col items-center justify-center text-center">
             <AfriZiaIcon name="check" size={30} className="text-gray-700" />
             <p className="mt-3 text-sm font-black text-white">Aucune commande</p>
-            <p className="mt-1 text-xs leading-relaxed text-gray-500">Les commandes confirmees depuis AfriSpay seront listees ici.</p>
+            <p className="mt-1 text-xs leading-relaxed text-gray-500">Les commandes confirmees depuis ZikPay seront listees ici.</p>
           </div>
         )}
 
@@ -1231,6 +1247,7 @@ export default function VideoFeed() {
     if (!sharedPost) return nextContents;
     return [sharedPost, ...nextContents.filter((content) => content.id !== postIdFromUrl)];
   }, [abcContents, feedFilter, followedAuthors, hiddenContentIds, mutualAuthors, postIdFromUrl]);
+  const activeContentIndex = useMemo(() => filteredContents.findIndex((item) => item.id === activeContentId), [filteredContents, activeContentId]);
 
   const searchResults = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -1461,7 +1478,7 @@ export default function VideoFeed() {
         profile,
         product: toCheckoutProduct(product)
       });
-      setFeedStatus('Prix Village partage dans AfriChat.');
+      setFeedStatus('Prix Village partage dans ZikChat.');
       navigate(`/chat?contact=${encodeURIComponent(content.authorId)}&name=${encodeURIComponent(content.authorName)}&status=${encodeURIComponent('Prix Village')}&avatar=${encodeURIComponent(content.authorAvatar || '')}`);
     } catch (shareError) {
       setFeedStatus(shareError instanceof Error ? shareError.message : 'Partage Prix Village impossible.');
@@ -1615,7 +1632,7 @@ export default function VideoFeed() {
                     className="flex items-center gap-3 rounded-2xl p-2.5 text-left active:bg-white/[0.06]"
                   >
                     <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.05] text-[#15EA3E]">
-                      {result.image ? <img src={result.image} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="search" size={16} />}
+                      {result.image ? <img loading="lazy" decoding="async" src={result.image} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="search" size={16} />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-xs font-black text-white">{result.title}</span>
@@ -1659,7 +1676,7 @@ export default function VideoFeed() {
         <AfriZiaLoadingState label="Chargement ABC" className="h-full px-10" />
       ) : filteredContents.length ? (
         <div className="h-full w-full snap-y snap-mandatory overflow-y-scroll scrollbar-hide">
-          {filteredContents.map((content) => {
+          {filteredContents.map((content, index) => {
             const linkedProduct = content.linkedProductId ? marketProductsById[content.linkedProductId] : undefined;
             const productRoute = content.linkedProductId || linkedProduct ? `/market/${content.linkedProductId || linkedProduct?.id}` : `/market/${content.id}`;
 
@@ -1674,6 +1691,7 @@ export default function VideoFeed() {
               isLiked={Boolean(likedContents[content.id])}
               isFavorited={Boolean(content.linkedProductId ? cart.some((item) => item.id === content.linkedProductId) : favoriteContentIds[content.id])}
               isActive={!isPlaybackBlocked && activeContentId === content.id}
+              shouldLoadMedia={activeContentIndex < 0 ? index < 2 : Math.abs(index - activeContentIndex) <= 1}
               soundEnabled={isSoundEnabled}
               playbackRate={playbackRate}
               likeBurstActive={likeBurstContentId === content.id}

@@ -75,14 +75,14 @@ export default function IdentitySetupScreen() {
   return (
     <main className="relative h-full overflow-hidden bg-[#050705] text-white">
       <div className="absolute inset-0">
-        <img src="/afrispay.jpeg" alt="" className="h-full w-full object-cover opacity-[0.16]" />
+        <img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="" className="h-full w-full object-cover opacity-[0.16]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,7,5,0.64),#050705_45%)]" />
       </div>
 
       <div className="relative z-10 flex h-full flex-col px-5 pb-7 pt-6">
         <div className="flex items-center justify-between">
           <div className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl border border-[#15EA3E]/25 bg-black/40">
-            <img src={AFRIZIA_MAIN_LOGO} alt="AfriZia" className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={AFRIZIA_MAIN_LOGO} alt="AfriZia" className="h-full w-full object-cover" />
           </div>
           <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Compte AfriZia</p>
         </div>

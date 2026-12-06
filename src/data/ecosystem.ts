@@ -37,7 +37,7 @@ export const ecosystemModules: EcosystemModule[] = [
   },
   {
     id: 'chat',
-    name: 'AfriChat',
+    name: 'ZikChat',
     shortName: 'Chat',
     description: 'Messagerie marchande avec synchronisation offline et traduction locale.',
     promise: 'Conversation',
@@ -48,7 +48,7 @@ export const ecosystemModules: EcosystemModule[] = [
   },
   {
     id: 'spay',
-    name: 'AfriSpay',
+    name: 'ZikPay',
     shortName: 'Spay',
     description: 'Wallet hybride prêt pour Mobile Money, USSD et transactions hors ligne.',
     promise: 'Paiement',

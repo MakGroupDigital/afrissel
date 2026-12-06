@@ -267,9 +267,9 @@ function QRPreview({ value, logoURL, size = 196 }: { value: string; logoURL: str
 
   return (
     <div className="relative mx-auto flex h-[220px] w-[220px] items-center justify-center rounded-[2rem] border border-[#15EA3E]/18 bg-white p-3 shadow-[0_24px_70px_rgba(0,0,0,0.36)]">
-      <img src={qrSrc} alt="QR code Zandofy" className="h-full w-full rounded-[1.4rem] object-contain" />
+      <img loading="lazy" decoding="async" src={qrSrc} alt="QR code Zandofy" className="h-full w-full rounded-[1.4rem] object-contain" />
       <div className="absolute left-1/2 top-1/2 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-2xl border-[5px] border-white bg-black shadow-xl">
-        <img src={logoURL || '/zandofyiconeapp.png'} alt="" className="h-full w-full rounded-xl object-cover" />
+        <img loading="lazy" decoding="async" src={logoURL || '/zandofyiconeapp.png'} alt="" className="h-full w-full rounded-xl object-cover" />
       </div>
     </div>
   );
@@ -301,7 +301,7 @@ function TicketPreview({
       <div className="relative bg-[linear-gradient(135deg,#071007,#15EA3E)] p-4 text-white">
         <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-white/14 blur-sm" />
         <div className="relative z-10 flex items-center gap-3">
-          <img src={storeLogo || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl border border-white/24 object-cover" />
+          <img loading="lazy" decoding="async" src={storeLogo || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl border border-white/24 object-cover" />
           <div className="min-w-0">
             <p className="text-[8px] font-black uppercase tracking-[0.22em] text-white/68">Zandofy Ticket</p>
             <h3 className="truncate text-lg font-black leading-tight">{title}</h3>
@@ -329,7 +329,7 @@ function TicketPreview({
           </div>
         </div>
         <div className="flex flex-col items-center justify-center rounded-2xl border border-black/10 bg-black/[0.03] p-2">
-          <img src={`https://api.qrserver.com/v1/create-qr-code/?size=92x92&margin=8&data=${encodeURIComponent(qrValue)}`} alt="" className="h-20 w-20" />
+          <img loading="lazy" decoding="async" src={`https://api.qrserver.com/v1/create-qr-code/?size=92x92&margin=8&data=${encodeURIComponent(qrValue)}`} alt="" className="h-20 w-20" />
           <p className="mt-2 text-center text-[8px] font-black uppercase tracking-wider text-black/42">Scan entrée</p>
         </div>
       </div>
@@ -361,21 +361,21 @@ function ZandofyFlowDemo() {
       `}</style>
       <div className="absolute inset-0 opacity-60 [background-image:linear-gradient(rgba(255,255,255,0.045)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.045)_1px,transparent_1px)] [background-size:24px_24px]" />
       <div className="absolute left-1/2 top-1/2 h-20 w-20 -translate-x-1/2 -translate-y-1/2 rounded-[1.6rem] border border-[#15EA3E]/24 bg-black/55 p-2 shadow-[0_18px_50px_rgba(21,234,62,0.18)] backdrop-blur">
-        <img src="/zandofyiconeapp.png" alt="" className="h-full w-full rounded-[1.1rem] object-cover" />
+        <img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="" className="h-full w-full rounded-[1.1rem] object-cover" />
       </div>
 
       <div className="absolute left-5 top-7 h-24 w-20 overflow-hidden rounded-[1.35rem] border border-white/12 bg-white/[0.06] shadow-2xl" style={{ animation: 'zandofy-drift-a 5.8s ease-in-out infinite' }}>
-        <img src="/zandofy/woman-promoting-cloths-from-thrift-store.jpg" alt="" className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src="/zandofy/woman-promoting-cloths-from-thrift-store.jpg" alt="" className="h-full w-full object-cover" />
         <div className="absolute inset-x-2 bottom-2 h-2 rounded-full bg-[#15EA3E]" />
       </div>
 
       <div className="absolute right-6 top-5 h-20 w-24 overflow-hidden rounded-[1.35rem] border border-white/12 bg-white/[0.06] shadow-2xl" style={{ animation: 'zandofy-drift-b 6.2s ease-in-out infinite' }}>
-        <img src="/zandofy/two-women-viewing-content-phone-local-african-market.jpg" alt="" className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src="/zandofy/two-women-viewing-content-phone-local-african-market.jpg" alt="" className="h-full w-full object-cover" />
         <div className="absolute left-2 top-2 rounded-full bg-black/62 px-2 py-1 text-[7px] font-black uppercase tracking-wider text-[#15EA3E]">Digital</div>
       </div>
 
       <div className="absolute bottom-7 left-7 flex h-16 w-28 items-center gap-2 rounded-[1.25rem] border border-white/12 bg-white/[0.08] p-2 shadow-2xl backdrop-blur" style={{ animation: 'zandofy-drift-b 7s ease-in-out infinite' }}>
-        <img src="/afrispayicone.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
+        <img loading="lazy" decoding="async" src="/afrispayicone.png" alt="" className="h-9 w-9 rounded-xl object-cover" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="h-2 w-full rounded-full bg-white/22" />
           <div className="h-2 w-2/3 rounded-full bg-[#15EA3E]" />
@@ -383,14 +383,14 @@ function ZandofyFlowDemo() {
       </div>
 
       <div className="absolute bottom-8 right-7 flex h-16 w-24 items-center justify-center rounded-[1.25rem] border border-white/12 bg-white/[0.08] shadow-2xl backdrop-blur" style={{ animation: 'zandofy-drift-a 6.8s ease-in-out infinite' }}>
-        <img src="/africhat icone message avec nom .png" alt="" className="h-11 w-11 rounded-2xl object-cover" />
+        <img loading="lazy" decoding="async" src="/africhat icone message avec nom .png" alt="" className="h-11 w-11 rounded-2xl object-cover" />
         <span className="absolute right-3 top-3 h-2.5 w-2.5 rounded-full bg-[#15EA3E] shadow-[0_0_18px_rgba(21,234,62,0.9)]" />
       </div>
 
       <div className="absolute left-1/2 top-[28px] h-1 w-32 -translate-x-1/2 rounded-full bg-[#15EA3E]/30" style={{ animation: 'zandofy-orbit 3.2s ease-in-out infinite' }} />
       <div className="absolute bottom-[34px] left-1/2 h-1 w-36 -translate-x-1/2 rounded-full bg-white/18" style={{ animation: 'zandofy-orbit 3.8s ease-in-out infinite reverse' }} />
       <div className="absolute right-[90px] top-[92px] h-9 w-9 rounded-xl border border-white/14 bg-white p-1 shadow-xl" style={{ animation: 'zandofy-pulse 2.4s ease-in-out infinite' }}>
-        <img src={`https://api.qrserver.com/v1/create-qr-code/?size=64x64&margin=8&data=${encodeURIComponent('/zandofy/store')}`} alt="" className="h-full w-full rounded-lg" />
+        <img loading="lazy" decoding="async" src={`https://api.qrserver.com/v1/create-qr-code/?size=64x64&margin=8&data=${encodeURIComponent('/zandofy/store')}`} alt="" className="h-full w-full rounded-lg" />
       </div>
     </div>
   );
@@ -414,17 +414,17 @@ export default function ZandofyMarketplaceScreen() {
           <button type="button" onClick={() => navigate(-1)} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-black/34 text-[#15EA3E] backdrop-blur">
             <AfriZiaIcon name="arrow" size={18} className="rotate-180" />
           </button>
-          <img src="/zandofyiconeapp.png" alt="Zandofy" className="h-11 w-11 rounded-2xl object-cover shadow-[0_12px_32px_rgba(21,234,62,0.22)]" />
+          <img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="Zandofy" className="h-11 w-11 rounded-2xl object-cover shadow-[0_12px_32px_rgba(21,234,62,0.22)]" />
         </div>
 
         <div className="zandofy-storefront-hero relative z-10 mt-5 overflow-hidden rounded-[2rem] border border-[#15EA3E]/18 bg-black shadow-[0_18px_44px_rgba(0,0,0,0.38)]">
-          <img src="/zandofy/group-five-african-american-woman-with-shopping-carts-having-fun-together-outdoor.jpg" alt="Zandofy" className="h-44 w-full object-cover object-center" />
+          <img loading="lazy" decoding="async" src="/zandofy/group-five-african-american-woman-with-shopping-carts-having-fun-together-outdoor.jpg" alt="Zandofy" className="h-44 w-full object-cover object-center" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,6,4,0.12),rgba(3,6,4,0.78))]" />
-          <img src="/zandofyiconeapp.png" alt="" className="absolute -right-4 -top-5 h-32 w-32 rounded-[2rem] object-cover opacity-55 blur-[1.5px]" />
+          <img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="" className="absolute -right-4 -top-5 h-32 w-32 rounded-[2rem] object-cover opacity-55 blur-[1.5px]" />
           <div className="absolute bottom-4 left-4 right-20">
             <p className="text-[9px] font-black uppercase tracking-[0.24em] text-[#15EA3E]">Zandofy</p>
             <p className="mt-2 text-sm font-black leading-snug text-white drop-shadow">
-              Vends tes produits physiques, digitaux et tes offres avec AfriSpay sur Zandofy.
+              Vends tes produits physiques, digitaux et tes offres avec ZikPay sur Zandofy.
             </p>
           </div>
         </div>
@@ -464,7 +464,7 @@ export default function ZandofyMarketplaceScreen() {
         <div className="mt-3 space-y-2">
           {featuredStores.length ? featuredStores.map((store) => (
             <Link key={store.id} to={`/zandofy/${store.slug}`} className="zandofy-store-card flex items-center gap-3 rounded-[1.35rem] border border-white/10 bg-white/[0.04] p-3">
-              <img src={store.logoURL || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={store.logoURL || '/zandofyiconeapp.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black">{store.name}</p>
                 <p className="truncate text-[10px] font-semibold text-white/42">{store.city}, {store.country} - {store.digitalProductsCount} digital · {store.physicalProductsCount} physique(s)</p>
@@ -518,7 +518,7 @@ export function ZandofyCreateStoreScreen() {
     return (
       <main className="flex min-h-full flex-col justify-center bg-[#030604] p-5 text-white">
         <div className="rounded-[2rem] border border-[#15EA3E]/18 bg-[#071007] p-5 text-center">
-          <img src={ownerStore.logoURL} alt="" className="mx-auto h-20 w-20 rounded-[1.4rem] object-cover" />
+          <img loading="lazy" decoding="async" src={ownerStore.logoURL} alt="" className="mx-auto h-20 w-20 rounded-[1.4rem] object-cover" />
           <h1 className="mt-4 text-2xl font-black">Boutique déjà créée</h1>
           <p className="mt-2 text-sm font-semibold text-white/52">{ownerStore.name} est prête.</p>
           <Link to="/zandofy/dashboard" className="mt-5 block rounded-2xl bg-[#15EA3E] py-3 text-[10px] font-black uppercase tracking-wider text-black">Accéder</Link>
@@ -654,7 +654,7 @@ export function ZandofyCreateStoreScreen() {
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Logo et style</p>
             <h2 className="mt-2 text-2xl font-black leading-tight">Donne une identité visuelle</h2>
             <label className="mt-5 flex items-center gap-4 rounded-[1.4rem] border border-white/10 bg-black/28 p-3">
-              <img src={logoPreview} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={logoPreview} alt="" className="h-16 w-16 rounded-2xl object-cover" />
               <span className="min-w-0 flex-1">
                 <span className="block text-sm font-black">Importer un logo</span>
                 <span className="mt-1 block text-[10px] font-semibold text-white/42">PNG ou JPG recommandé.</span>
@@ -685,7 +685,7 @@ export function ZandofyCreateStoreScreen() {
           <section className="rounded-[2rem] border border-[#15EA3E]/18 bg-[#071007] p-5">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Récapitulatif</p>
             <div className="mt-5 flex items-center gap-4">
-              <img src={logoPreview} alt="" className="h-20 w-20 rounded-[1.35rem] object-cover" />
+              <img loading="lazy" decoding="async" src={logoPreview} alt="" className="h-20 w-20 rounded-[1.35rem] object-cover" />
               <div className="min-w-0">
                 <h2 className="truncate text-2xl font-black">{name || 'Boutique Zandofy'}</h2>
                 <p className="mt-1 text-sm font-semibold text-white/50">{city}, {selectedCountry.name}</p>
@@ -749,9 +749,9 @@ export function ZandofyDashboardScreen() {
       <ZandofyMenuBar />
 
       <section className="px-4 pt-4">
-        <div className={cn('relative overflow-hidden rounded-[2rem] border border-[#15EA3E]/18 bg-gradient-to-br p-4', themeStyles[store.theme])}>
+        <div className={cn('af-light-on-dark relative overflow-hidden rounded-[2rem] border border-[#15EA3E]/18 bg-gradient-to-br p-4', themeStyles[store.theme])}>
           <div className="flex items-center gap-4">
-            <img src={store.logoURL} alt="" className="h-16 w-16 rounded-[1.25rem] border border-white/10 object-cover" />
+            <img loading="lazy" decoding="async" src={store.logoURL} alt="" className="h-16 w-16 rounded-[1.25rem] border border-white/10 object-cover" />
             <div className="min-w-0">
               <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Boutique active</p>
               <h2 className="truncate text-xl font-black">{store.name}</h2>
@@ -811,7 +811,7 @@ export function ZandofyDashboardScreen() {
             {recentProducts.length ? recentProducts.map((product) => (
               <div key={product.id} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
                 <Link to={getZandofyProductPath(product)} className="flex min-w-0 flex-1 items-center gap-3">
-                  <img src={product.coverURL} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={product.coverURL} alt="" className="h-12 w-12 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-xs font-black">{product.title}</span>
                     <span className="mt-1 block text-[9px] font-bold text-white/38">{product.productKind === 'physical' ? 'Produit physique' : product.digitalType} - {product.collection}</span>
@@ -1001,7 +1001,7 @@ export function ZandofyAffiliationScreen() {
   };
 
   if (loadingStore || loadingMarket) return <ZandofyLoadingScreen label="Chargement affiliation" />;
-  if (!user || user.isAnonymous) return <main className="flex min-h-full flex-col items-center justify-center bg-[#030604] p-6 text-center text-white"><AfriZiaIcon name="share" size={30} className="text-[#15EA3E]" /><h1 className="mt-4 text-xl font-black">Recommande et gagne</h1><p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-white/48">Connecte-toi pour créer tes liens d’affiliation et recevoir tes commissions AfriSpay.</p><Link to="/login" state={{ next: '/zandofy/affiliation' }} className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-wider text-black">Se connecter</Link></main>;
+  if (!user || user.isAnonymous) return <main className="flex min-h-full flex-col items-center justify-center bg-[#030604] p-6 text-center text-white"><AfriZiaIcon name="share" size={30} className="text-[#15EA3E]" /><h1 className="mt-4 text-xl font-black">Recommande et gagne</h1><p className="mt-2 max-w-xs text-sm font-semibold leading-relaxed text-white/48">Connecte-toi pour créer tes liens d’affiliation et recevoir tes commissions ZikPay.</p><Link to="/login" state={{ next: '/zandofy/affiliation' }} className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-wider text-black">Se connecter</Link></main>;
 
   return (
     <main className="min-h-full overflow-y-auto bg-[#030604] pb-24 text-white scrollbar-hide">
@@ -1021,13 +1021,13 @@ export function ZandofyAffiliationScreen() {
             <div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-[8px] font-black uppercase tracking-wider text-white/40">Valeur</p><p className="mt-2 text-lg font-black">{referralValue.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $</p></div>
             <div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-[8px] font-black uppercase tracking-wider text-white/40">Filleuls</p><p className="mt-2 text-lg font-black">{referrals.length}</p></div>
           </div>
-          {referralURL ? <div className="mt-4 rounded-2xl border border-white/10 bg-black/24 p-3"><div className="flex items-center gap-3"><img src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data=${encodeURIComponent(referralURL)}`} alt="QR code du lien d’affiliation" className="h-20 w-20 rounded-xl bg-white p-1" /><div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-wider text-sky-200">Ton lien d’inscription</p><p className="mt-1 break-all text-[10px] font-bold leading-relaxed text-white/56">{referralURL}</p><p className="mt-2 text-[9px] font-semibold text-white/38">Code : {affiliateProfile?.referralCode}</p></div></div><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => void shareReferralLink()} className="rounded-xl bg-[#15EA3E] py-2.5 text-[9px] font-black uppercase tracking-wider text-black">Partager</button><button type="button" onClick={() => void copyReferralLink()} className="rounded-xl border border-white/12 bg-white/[0.05] py-2.5 text-[9px] font-black uppercase tracking-wider text-white/75">Copier le lien</button></div></div> : <button type="button" onClick={() => void createAffiliateLink()} disabled={linkBusy} className="mt-4 w-full rounded-xl bg-[#15EA3E] py-3 text-[10px] font-black uppercase tracking-wider text-black disabled:opacity-50">{linkBusy ? 'Création...' : 'Créer mon lien d’affiliation'}</button>}
+          {referralURL ? <div className="mt-4 rounded-2xl border border-white/10 bg-black/24 p-3"><div className="flex items-center gap-3"><img loading="lazy" decoding="async" src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data=${encodeURIComponent(referralURL)}`} alt="QR code du lien d’affiliation" className="h-20 w-20 rounded-xl bg-white p-1" /><div className="min-w-0 flex-1"><p className="text-[9px] font-black uppercase tracking-wider text-sky-200">Ton lien d’inscription</p><p className="mt-1 break-all text-[10px] font-bold leading-relaxed text-white/56">{referralURL}</p><p className="mt-2 text-[9px] font-semibold text-white/38">Code : {affiliateProfile?.referralCode}</p></div></div><div className="mt-3 grid grid-cols-2 gap-2"><button type="button" onClick={() => void shareReferralLink()} className="rounded-xl bg-[#15EA3E] py-2.5 text-[9px] font-black uppercase tracking-wider text-black">Partager</button><button type="button" onClick={() => void copyReferralLink()} className="rounded-xl border border-white/12 bg-white/[0.05] py-2.5 text-[9px] font-black uppercase tracking-wider text-white/75">Copier le lien</button></div></div> : <button type="button" onClick={() => void createAffiliateLink()} disabled={linkBusy} className="mt-4 w-full rounded-xl bg-[#15EA3E] py-3 text-[10px] font-black uppercase tracking-wider text-black disabled:opacity-50">{linkBusy ? 'Création...' : 'Créer mon lien d’affiliation'}</button>}
         </div>
       </section>
       <section className="px-4 pt-5">
         <div className="rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-4">
           <div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Mes affiliés</p><h2 className="mt-1 text-sm font-black">Personnes et activité</h2></div><span className="rounded-full border border-white/10 px-2.5 py-1 text-[9px] font-black text-white/50">{referrals.length}</span></div>
-          {referrals.length ? <div className="mt-4 space-y-2">{referrals.slice(0, 12).map((referral) => <article key={referral.referredId} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3"><img src={referral.photoURL || '/afrizia-super-app-icon.png'} alt="" className="h-10 w-10 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-xs font-black">{referral.displayName}</p><p className="mt-1 truncate text-[9px] font-semibold text-white/42">{referral.lastActivityLabel || 'Inscription validée'} · {referral.lastActivityAt ? new Date(referral.lastActivityAt).toLocaleDateString('fr-FR') : 'Aujourd’hui'}</p></div><span className="shrink-0 text-xs font-black text-[#15EA3E]">+{referral.points}</span><Link to={`/u/${encodeURIComponent(referral.referredId)}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/65" aria-label={`Voir ${referral.displayName}`}><AfriZiaIcon name="arrow" size={13} /></Link></article>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-white/14 p-5 text-center"><AfriZiaIcon name="contact" size={22} className="mx-auto text-[#15EA3E]" /><p className="mt-2 text-xs font-bold text-white/48">Partage ton lien ou ton QR code. Les personnes inscrites apparaîtront ici.</p></div>}
+          {referrals.length ? <div className="mt-4 space-y-2">{referrals.slice(0, 12).map((referral) => <article key={referral.referredId} className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 p-3"><img loading="lazy" decoding="async" src={referral.photoURL || '/afrizia-super-app-icon.png'} alt="" className="h-10 w-10 rounded-xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-xs font-black">{referral.displayName}</p><p className="mt-1 truncate text-[9px] font-semibold text-white/42">{referral.lastActivityLabel || 'Inscription validée'} · {referral.lastActivityAt ? new Date(referral.lastActivityAt).toLocaleDateString('fr-FR') : 'Aujourd’hui'}</p></div><span className="shrink-0 text-xs font-black text-[#15EA3E]">+{referral.points}</span><Link to={`/u/${encodeURIComponent(referral.referredId)}`} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 text-white/65" aria-label={`Voir ${referral.displayName}`}><AfriZiaIcon name="arrow" size={13} /></Link></article>)}</div> : <div className="mt-4 rounded-xl border border-dashed border-white/14 p-5 text-center"><AfriZiaIcon name="contact" size={22} className="mx-auto text-[#15EA3E]" /><p className="mt-2 text-xs font-bold text-white/48">Partage ton lien ou ton QR code. Les personnes inscrites apparaîtront ici.</p></div>}
         </div>
       </section>
       <section className="px-4 pt-5"><div className="rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-4"><p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Commissions produit</p><div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-[9px] font-black uppercase tracking-wider text-white/40">Commissions reçues</p><p className="mt-2 text-lg font-black text-[#15EA3E]">{formatZandofyMoney(totalEarnings, earnings[0]?.currency || 'USD')}</p></div><div className="rounded-2xl border border-white/10 bg-black/20 p-3"><p className="text-[9px] font-black uppercase tracking-wider text-white/40">Ventes attribuées</p><p className="mt-2 text-lg font-black">{earnings.length}</p></div></div></div></section>
@@ -1035,7 +1035,7 @@ export function ZandofyAffiliationScreen() {
       <section className="space-y-3 px-4 pt-5">
         {affiliateProducts.length ? affiliateProducts.map((product) => (
           <article key={product.id} className="rounded-[1.4rem] border border-white/10 bg-white/[0.04] p-3">
-            <div className="flex items-center gap-3"><img src={product.coverURL} alt="" className="h-14 w-14 rounded-2xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{product.title}</p><p className="mt-1 text-[10px] font-bold text-white/42">Direct {product.affiliateDirectRate}% · Indirect {product.affiliateIndirectRate}%</p></div><Link to={affiliateProductPath(product)} className="text-[9px] font-black uppercase text-[#15EA3E]">Voir</Link></div>
+            <div className="flex items-center gap-3"><img loading="lazy" decoding="async" src={product.coverURL} alt="" className="h-14 w-14 rounded-2xl object-cover" /><div className="min-w-0 flex-1"><p className="truncate text-sm font-black">{product.title}</p><p className="mt-1 text-[10px] font-bold text-white/42">Direct {product.affiliateDirectRate}% · Indirect {product.affiliateIndirectRate}%</p></div><Link to={affiliateProductPath(product)} className="text-[9px] font-black uppercase text-[#15EA3E]">Voir</Link></div>
             <div className="mt-3 grid grid-cols-2 gap-2"><button type="button" disabled={Number(product.affiliateDirectRate || 0) <= 0} onClick={() => void shareAffiliate(product, 'direct')} className="rounded-xl border border-white/10 bg-black/20 py-2.5 text-[9px] font-black uppercase tracking-wider text-white/70 disabled:opacity-35">Lien direct</button><button type="button" disabled={Number(product.affiliateIndirectRate || 0) <= 0} onClick={() => void shareAffiliate(product, 'indirect')} className="rounded-xl bg-[#15EA3E] py-2.5 text-[9px] font-black uppercase tracking-wider text-black disabled:opacity-35">Lien indirect</button></div>
           </article>
         )) : <div className="rounded-[1.4rem] border border-dashed border-white/14 p-6 text-center text-xs font-bold text-white/45">Aucune campagne disponible. Les vendeurs doivent activer une commission dans les réglages de leurs produits.</div>}
@@ -1055,7 +1055,7 @@ export function ZandofyPromosScreen() {
     <main className="min-h-full overflow-y-auto bg-[#030604] pb-24 text-white scrollbar-hide">
       <header className="sticky top-0 z-20 flex items-center justify-between bg-[#030604]/90 px-4 pb-3 pt-4 backdrop-blur-xl"><button type="button" onClick={() => navigate('/zandofy/dashboard')} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05]"><AfriZiaIcon name="arrow" size={16} className="rotate-180" /></button><div className="text-center"><p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy</p><h1 className="text-sm font-black">Promos</h1></div><AfriZiaIcon name="signal" size={19} className="text-[#15EA3E]" /></header>
       <ZandofyMenuBar />
-      <section className="grid grid-cols-2 gap-3 px-4 pt-5">{promos.map((product) => <Link key={product.id} to={getZandofyProductPath(product)} className="overflow-hidden rounded-[1.4rem] border border-white/10 bg-white/[0.04]"><img src={product.coverURL} alt={product.title} className="h-32 w-full object-cover" /><div className="p-3"><p className="line-clamp-2 text-xs font-black">{product.title}</p><p className="mt-2 text-sm font-black text-[#15EA3E]">{product.salePrice} {product.currency}</p><p className="text-[10px] font-bold text-white/35 line-through">{product.regularPrice} {product.currency}</p></div></Link>)}</section>
+      <section className="grid grid-cols-2 gap-3 px-4 pt-5">{promos.map((product) => <Link key={product.id} to={getZandofyProductPath(product)} className="overflow-hidden rounded-[1.4rem] border border-white/10 bg-white/[0.04]"><img loading="lazy" decoding="async" src={product.coverURL} alt={product.title} className="h-32 w-full object-cover" /><div className="p-3"><p className="line-clamp-2 text-xs font-black">{product.title}</p><p className="mt-2 text-sm font-black text-[#15EA3E]">{product.salePrice} {product.currency}</p><p className="text-[10px] font-bold text-white/35 line-through">{product.regularPrice} {product.currency}</p></div></Link>)}</section>
       {!promos.length && <p className="mx-4 mt-5 rounded-2xl border border-dashed border-white/14 p-6 text-center text-xs font-bold text-white/45">Aucune promotion active dans cette boutique.</p>}
     </main>
   );
@@ -1063,7 +1063,7 @@ export function ZandofyPromosScreen() {
 
 export function ZandofyAboutScreen() {
   const navigate = useNavigate();
-  return <main className="min-h-full overflow-y-auto bg-[#030604] pb-24 text-white"><header className="flex items-center justify-between px-4 pb-3 pt-4"><button type="button" onClick={() => navigate('/zandofy')} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05]"><AfriZiaIcon name="arrow" size={16} className="rotate-180" /></button><div className="text-center"><p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy</p><h1 className="text-sm font-black">À propos</h1></div><img src="/zandofyiconeapp.png" alt="" className="h-10 w-10 rounded-2xl object-cover" /></header><ZandofyMenuBar /><section className="px-4 pt-5"><div className="rounded-[2rem] border border-[#15EA3E]/18 bg-[#071007] p-5"><img src="/zandofyiconeapp.png" alt="Zandofy" className="h-16 w-16 rounded-2xl object-cover" /><h2 className="mt-5 text-2xl font-black">Une boutique à ton image.</h2><p className="mt-3 text-sm font-semibold leading-relaxed text-white/55">Zandofy permet de vendre des produits digitaux, physiques et des offres issues du sourcing ZikMart, avec AfriSpay, AfriChat, Safari et les recommandations.</p></div></section></main>;
+  return <main className="min-h-full overflow-y-auto bg-[#030604] pb-24 text-white"><header className="flex items-center justify-between px-4 pb-3 pt-4"><button type="button" onClick={() => navigate('/zandofy')} className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05]"><AfriZiaIcon name="arrow" size={16} className="rotate-180" /></button><div className="text-center"><p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy</p><h1 className="text-sm font-black">À propos</h1></div><img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="" className="h-10 w-10 rounded-2xl object-cover" /></header><ZandofyMenuBar /><section className="px-4 pt-5"><div className="rounded-[2rem] border border-[#15EA3E]/18 bg-[#071007] p-5"><img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="Zandofy" className="h-16 w-16 rounded-2xl object-cover" /><h2 className="mt-5 text-2xl font-black">Une boutique à ton image.</h2><p className="mt-3 text-sm font-semibold leading-relaxed text-white/55">Zandofy permet de vendre des produits digitaux, physiques et des offres issues du sourcing ZikMart, avec ZikPay, ZikChat, Safari et les recommandations.</p></div></section></main>;
 }
 
 export function ZandofyStatsScreen() {
@@ -1324,7 +1324,7 @@ export function ZandofyStatsScreen() {
           <div className="mt-4 space-y-2">
             {stats.topProducts.length ? stats.topProducts.map(({ product, orders: productOrders, revenue }) => (
               <Link key={product.id} to={getZandofyProductPath(product)} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/20 p-2">
-                <img src={product.coverURL} alt="" className="h-12 w-12 rounded-xl object-cover" />
+                <img loading="lazy" decoding="async" src={product.coverURL} alt="" className="h-12 w-12 rounded-xl object-cover" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-xs font-black">{product.title}</span>
                   <span className="mt-1 block text-[9px] font-bold text-white/38">{productOrders} commande(s)</span>
@@ -1450,7 +1450,7 @@ export function ZandofyClientsScreen() {
         {clients.length ? clients.map((client) => (
           <article key={client.id} className="rounded-[1.45rem] border border-white/10 bg-white/[0.045] p-3">
             <div className="flex items-center gap-3">
-              <img src={client.avatar || '/Logo-AfriZia-Super-App-icone.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={client.avatar || '/Logo-AfriZia-Super-App-icone.png'} alt="" className="h-12 w-12 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black">{client.name}</p>
                 <p className="mt-1 text-[10px] font-bold text-white/40">{client.orders} commande(s) · {formatZandofyMoney(client.spent, ownerStore.currency)}</p>
@@ -1501,7 +1501,7 @@ export function ZandofyCreateProductScreen() {
   const [deliveryFile, setDeliveryFile] = useState<File | null>(null);
   const [deliveryFiles, setDeliveryFiles] = useState<File[]>([]);
   const [deliveryURL, setDeliveryURL] = useState('');
-  const [accessNote, setAccessNote] = useState('Accès immédiat après paiement AfriSpay.');
+  const [accessNote, setAccessNote] = useState('Accès immédiat après paiement ZikPay.');
   const [stockMode, setStockMode] = useState<'unlimited' | 'tracked'>('unlimited');
   const [stock, setStock] = useState('');
   const [fppRate, setFppRate] = useState('0');
@@ -1657,7 +1657,7 @@ export function ZandofyCreateProductScreen() {
       if (draft.coverPreview && !draft.coverPreview.startsWith('blob:')) setCoverPreview(draft.coverPreview);
       setDeliveryMode(draft.deliveryMode || 'file');
       setDeliveryURL(draft.deliveryURL || '');
-      setAccessNote(draft.accessNote || 'Accès immédiat après paiement AfriSpay.');
+      setAccessNote(draft.accessNote || 'Accès immédiat après paiement ZikPay.');
       setStockMode(draft.stockMode || (draft.productKind === 'physical' ? 'tracked' : 'unlimited'));
       setStock(draft.stock || '');
       setFppRate(draft.fppRate || '0');
@@ -1801,7 +1801,7 @@ export function ZandofyCreateProductScreen() {
   if (!ownerStore) {
     return (
       <main className="flex min-h-full flex-col justify-center bg-[#030604] p-5 text-center text-white">
-        <img src="/zandofyiconeapp.png" alt="" className="mx-auto h-20 w-20 rounded-[1.5rem] object-cover" />
+        <img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="" className="mx-auto h-20 w-20 rounded-[1.5rem] object-cover" />
         <h1 className="mt-5 text-2xl font-black">Crée d’abord ta boutique</h1>
         <p className="mt-2 text-sm font-semibold text-white/48">Les produits Zandofy doivent être liés à une boutique.</p>
         <Link to="/zandofy/create" className="mt-5 rounded-2xl bg-[#15EA3E] px-5 py-3 text-xs font-black uppercase tracking-wider text-black">Créer boutique</Link>
@@ -1995,7 +1995,7 @@ export function ZandofyCreateProductScreen() {
           <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy Studio</p>
           <h1 className="text-sm font-black">Nouveau produit</h1>
         </div>
-        <img src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
+        <img loading="lazy" decoding="async" src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
       </header>
 
       <form onSubmit={submit} className="px-4 pt-4">
@@ -2067,7 +2067,7 @@ export function ZandofyCreateProductScreen() {
                   </div>
                 </div>
                 {sourceMedia.length > 1 && <div className="mt-3 flex gap-2 overflow-x-auto scrollbar-hide">
-                  {sourceMedia.map((media) => <img key={media.id} src={media.secureUrl || media.mediaUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />)}
+                  {sourceMedia.map((media) => <img loading="lazy" decoding="async" key={media.id} src={media.secureUrl || media.mediaUrl} alt="" className="h-12 w-12 shrink-0 rounded-xl object-cover" />)}
                 </div>}
               </div>
             )}
@@ -2076,7 +2076,7 @@ export function ZandofyCreateProductScreen() {
             <input value={collection} onChange={(event) => setCollection(event.target.value)} placeholder="Collection" className="mt-3 w-full rounded-2xl border border-white/10 bg-black/28 px-4 py-4 text-sm font-bold outline-none" />
             <input value={catalogCategory} onChange={(event) => setCatalogCategory(event.target.value)} placeholder="Catégorie du catalogue" className="mt-3 w-full rounded-2xl border border-white/10 bg-black/28 px-4 py-4 text-sm font-bold outline-none" />
             <label className="mt-5 block overflow-hidden rounded-[1.5rem] border border-white/10 bg-black/28">
-              <img src={coverPreview} alt="" className="h-40 w-full object-cover" />
+              <img loading="lazy" decoding="async" src={coverPreview} alt="" className="h-40 w-full object-cover" />
               <span className="flex items-center justify-between px-4 py-3 text-xs font-black text-white/62">
                 Couverture du produit obligatoire
                 <AfriZiaIcon name="gallery" size={16} className="text-[#15EA3E]" />
@@ -2291,7 +2291,7 @@ export function ZandofyCreateProductScreen() {
         {step === 3 && (
           <section className="rounded-[2rem] border border-[#15EA3E]/16 bg-[#071007] p-5">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Validation</p>
-            <img src={coverPreview} alt="" className="mt-5 h-40 w-full rounded-[1.4rem] object-cover" />
+            <img loading="lazy" decoding="async" src={coverPreview} alt="" className="mt-5 h-40 w-full rounded-[1.4rem] object-cover" />
             <h2 className="mt-4 text-2xl font-black leading-tight">{title || 'Nouveau produit'}</h2>
             <p className="mt-2 text-sm font-semibold leading-relaxed text-white/52">{description}</p>
             <div className="mt-4 grid grid-cols-2 gap-2">
@@ -2490,13 +2490,13 @@ export function ZandofyEditProductScreen() {
           <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy Studio</p>
           <h1 className="text-sm font-black">Modifier le produit</h1>
         </div>
-        <img src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
+        <img loading="lazy" decoding="async" src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
       </header>
 
       <form onSubmit={submit} className="space-y-4 px-4 pt-5">
         <section className="rounded-[1.8rem] border border-white/10 bg-white/[0.04] p-4">
           <div className="flex items-center gap-3">
-            <img src={coverPreview} alt="" className="h-20 w-20 rounded-2xl object-cover" />
+            <img loading="lazy" decoding="async" src={coverPreview} alt="" className="h-20 w-20 rounded-2xl object-cover" />
             <label className="flex-1 cursor-pointer rounded-2xl border border-dashed border-[#15EA3E]/30 px-3 py-4 text-center text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">
               Remplacer la couverture
               <input type="file" accept="image/*" className="hidden" onChange={(event) => {
@@ -2519,7 +2519,7 @@ export function ZandofyEditProductScreen() {
                 const url = media.secureUrl || media.mediaUrl || '';
                 return (
                   <div key={`${media.id}-${index}`} className="relative aspect-square overflow-hidden rounded-xl border border-white/10 bg-black/25">
-                    <img src={url} alt="" className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={url} alt="" className="h-full w-full object-cover" />
                     {index > 0 && <button type="button" aria-label="Retirer cette image" onClick={() => removeGalleryMedia(index)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white"><AfriZiaIcon name="close" size={10} /></button>}
                     {index === 0 && <span className="absolute bottom-0 left-0 right-0 bg-black/70 py-1 text-center text-[7px] font-black uppercase tracking-wider text-white">Couverture</span>}
                   </div>
@@ -2527,7 +2527,7 @@ export function ZandofyEditProductScreen() {
               })}
               {galleryPreviews.map((preview, index) => (
                 <div key={preview} className="relative aspect-square overflow-hidden rounded-xl border border-[#15EA3E]/35 bg-black/25">
-                  <img src={preview} alt="" className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={preview} alt="" className="h-full w-full object-cover" />
                   <button type="button" aria-label="Retirer cette image" onClick={() => removeGalleryFile(index)} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/75 text-white"><AfriZiaIcon name="close" size={10} /></button>
                 </div>
               ))}
@@ -2716,7 +2716,7 @@ export function ZandofyProductsScreen() {
         {visibleProducts.length ? visibleProducts.map((product) => (
           <article key={product.id} className="overflow-hidden rounded-[1.4rem] border border-white/10 bg-white/[0.04]">
             <Link to={getZandofyProductPath(product)} className="block">
-              <img src={product.coverURL} alt="" className="h-32 w-full object-cover" />
+              <img loading="lazy" decoding="async" src={product.coverURL} alt="" className="h-32 w-full object-cover" />
               <div className="p-3 pb-2">
                 <p className="line-clamp-2 min-h-[32px] text-xs font-black leading-tight">{product.title}</p>
                 <p className="mt-2 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">{product.productKind === 'physical' ? product.catalogCategory || 'Produit physique' : product.digitalType}</p>
@@ -2853,7 +2853,7 @@ export function ZandofyDomainScreen() {
           <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">Zandofy</p>
           <h1 className="text-sm font-black">Réglages</h1>
         </div>
-        <img src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
+        <img loading="lazy" decoding="async" src={ownerStore.logoURL} alt="" className="h-10 w-10 rounded-2xl object-cover" />
       </header>
 
       <section className="px-4 pt-5">
@@ -2896,7 +2896,7 @@ export function ZandofyDomainScreen() {
               const isActive = store.id === ownerStore.id;
               return (
                 <button key={store.id} type="button" onClick={() => void selectStore(store.id)} disabled={isActive || switchingStoreId === store.id} className={cn('flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left transition active:scale-[0.99]', isActive ? 'border-[#15EA3E]/45 bg-[#15EA3E]/10' : 'border-white/10 bg-black/20')}>
-                  <img src={store.logoURL} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                  <img loading="lazy" decoding="async" src={store.logoURL} alt="" className="h-10 w-10 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0 flex-1"><span className="block truncate text-xs font-black text-white">{store.name}</span><span className="mt-0.5 block truncate text-[10px] font-semibold text-white/45">{store.city}, {store.country}</span></span>
                   {isActive ? <span className="rounded-full bg-[#15EA3E] px-2 py-1 text-[8px] font-black uppercase tracking-wider text-black">Active</span> : <AfriZiaIcon name="arrow" size={15} className="text-white/45" />}
                 </button>
@@ -2914,7 +2914,7 @@ export function ZandofyDomainScreen() {
           <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Identité publique</p>
           <h2 className="mt-2 text-xl font-black">Personnalise ta boutique</h2>
           <div className="mt-4 flex items-center gap-3">
-            <img src={logoPreview || ownerStore.logoURL} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+            <img loading="lazy" decoding="async" src={logoPreview || ownerStore.logoURL} alt="" className="h-16 w-16 rounded-2xl object-cover" />
             <label className="flex-1 cursor-pointer rounded-2xl border border-dashed border-[#15EA3E]/30 px-3 py-4 text-center text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">
               Changer le logo
               <input type="file" accept="image/*" className="hidden" onChange={(event) => {
@@ -2934,7 +2934,7 @@ export function ZandofyDomainScreen() {
               ['sunrise', 'Soleil'],
               ['mono', 'Minimal']
             ] as Array<[ZandofyTheme, string]>).map(([value, label]) => (
-              <button key={value} type="button" onClick={() => setTheme(value)} className={cn('rounded-2xl border bg-gradient-to-br px-3 py-3 text-left text-xs font-black', themeStyles[value], theme === value ? 'border-[#15EA3E] text-white' : 'border-white/10 text-white/55')}>
+              <button key={value} type="button" onClick={() => setTheme(value)} className={cn('af-light-on-dark rounded-2xl border bg-gradient-to-br px-3 py-3 text-left text-xs font-black', themeStyles[value], theme === value ? 'border-[#15EA3E] text-white' : 'border-white/10 text-white/55')}>
                 {label}
               </button>
             ))}
@@ -3261,7 +3261,7 @@ export function ZandofyPublicStoreScreen() {
       <header className="sticky top-0 z-40 min-w-0 border-b border-white/10 bg-[#030604]/95 backdrop-blur-xl md:pt-7">
         <div className="mx-auto flex h-14 max-w-6xl items-center gap-2.5 px-3 sm:px-6 lg:px-8">
           <button type="button" onClick={() => navigate(-1)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05]" aria-label="Retour"><AfriZiaIcon name="arrow" size={15} className="rotate-180" /></button>
-          <a href="#store-top" className="flex min-w-0 flex-1 items-center gap-2"><img src={publicStore.logoURL} alt={`${publicStore.name} logo`} className="h-8 w-8 shrink-0 rounded-lg object-cover" /><span className="min-w-0 truncate text-[11px] font-black">{publicStore.name}</span></a>
+          <a href="#store-top" className="flex min-w-0 flex-1 items-center gap-2"><img loading="lazy" decoding="async" src={publicStore.logoURL} alt={`${publicStore.name} logo`} className="h-8 w-8 shrink-0 rounded-lg object-cover" /><span className="min-w-0 truncate text-[11px] font-black">{publicStore.name}</span></a>
           <a href="/market/orders?module=zandofy&view=purchases" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.05]" aria-label="Mes achats"><AfriZiaIcon name="order" size={15} className="text-[#15EA3E]" /></a>
           <button type="button" onClick={() => void shareStore()} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black" aria-label="Partager la boutique"><AfriZiaIcon name="share" size={15} /></button>
         </div>
@@ -3280,14 +3280,14 @@ export function ZandofyPublicStoreScreen() {
           <div className="order-1" style={{ animation: 'zandofy-store-rise .7s .1s ease-out both' }}>
             {heroProduct ? (
               <Link to={getZandofyProductPath(heroProduct)} className="group block min-w-0 overflow-hidden rounded-[1.35rem] border border-white/14 bg-[#071007] shadow-[0_20px_55px_rgba(0,0,0,.35)]">
-                <img src={heroImage} alt={heroProduct.title} className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                <img loading="lazy" decoding="async" src={heroImage} alt={heroProduct.title} className="aspect-[4/3] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                 <div className="min-w-0 px-4 py-4">
                   <p className="text-[9px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Produit vedette</p>
                   <div className="mt-1 flex items-end justify-between gap-3"><div className="min-w-0"><p className="line-clamp-2 text-sm font-black leading-tight">{heroProduct.title}</p><p className="mt-1 text-xs font-black text-[#15EA3E]">{heroProduct.isFree ? 'Gratuit' : `${heroProduct.price.toLocaleString('fr-FR')} ${heroProduct.currency}`}</p></div><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#15EA3E] text-black"><AfriZiaIcon name="arrow" size={14} /></span></div>
                 </div>
               </Link>
             ) : (
-              <div className="relative overflow-hidden rounded-[1.35rem] border border-white/14 bg-black/20 shadow-[0_20px_55px_rgba(0,0,0,.35)]"><img src={heroImage} alt={`Sélection de ${publicStore.name}`} className="aspect-[4/3] w-full object-cover" /></div>
+              <div className="relative overflow-hidden rounded-[1.35rem] border border-white/14 bg-black/20 shadow-[0_20px_55px_rgba(0,0,0,.35)]"><img loading="lazy" decoding="async" src={heroImage} alt={`Sélection de ${publicStore.name}`} className="aspect-[4/3] w-full object-cover" /></div>
             )}
           </div>
         </div>
@@ -3303,7 +3303,7 @@ export function ZandofyPublicStoreScreen() {
             <div className="mt-4 grid grid-cols-2 gap-3">
               {featuredProducts.map((product) => (
                 <Link key={product.id} to={getZandofyProductPath(product)} onClick={() => { void recordZandofyAnalyticsEvent({ storeId: publicStore.id, eventType: 'product_view', productId: product.id, country: profile?.country || publicStore.country, city: profile?.city || publicStore.city }); }} className="group min-w-0 overflow-hidden rounded-xl border border-white/10 bg-[#0b130b]">
-                  <img src={product.coverURL} alt={product.title} className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                  <img loading="lazy" decoding="async" src={product.coverURL} alt={product.title} className="aspect-square w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                   <div className="p-3"><p className="line-clamp-2 min-h-[30px] text-[11px] font-black leading-tight">{product.title}</p><p className="mt-2 text-xs font-black text-[#15EA3E]">{product.isFree ? 'Gratuit' : `${product.price.toLocaleString('fr-FR')} ${product.currency}`}</p></div>
                 </Link>
               ))}
@@ -3312,11 +3312,11 @@ export function ZandofyPublicStoreScreen() {
         </section>
       )}
 
-      {promotionProducts.length > 0 && <section id="promos" className="scroll-mt-24 mx-auto max-w-6xl px-4 pt-9 sm:px-6 lg:px-8"><div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">Offres limitées</p><h2 className="mt-1 text-xl font-black sm:text-2xl">Les promotions du moment</h2></div><span className="text-[9px] font-black text-amber-200">{promotionProducts.length} offre(s)</span></div><div className="scrollbar-hide mt-4 flex gap-3 overflow-x-auto pb-1">{promotionProducts.slice(0, 6).map((product) => <Link key={product.id} to={getZandofyProductPath(product)} className="group w-[220px] shrink-0 overflow-hidden rounded-xl border border-amber-300/18 bg-[#151006]"><div className="relative aspect-[16/10] overflow-hidden"><img src={product.coverURL} alt={product.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><span className="absolute left-2 top-2 rounded-full bg-amber-300 px-2 py-1 text-[8px] font-black uppercase text-black">Promo</span></div><div className="p-3"><p className="truncate text-xs font-black">{product.title}</p><div className="mt-2 flex items-center gap-2"><span className="text-sm font-black text-amber-200">{product.salePrice?.toLocaleString('fr-FR')} {product.currency}</span><span className="text-[9px] font-bold text-white/35 line-through">{product.regularPrice.toLocaleString('fr-FR')} {product.currency}</span></div></div></Link>)}</div></section>}
+      {promotionProducts.length > 0 && <section id="promos" className="scroll-mt-24 mx-auto max-w-6xl px-4 pt-9 sm:px-6 lg:px-8"><div className="flex items-end justify-between gap-3"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-amber-300">Offres limitées</p><h2 className="mt-1 text-xl font-black sm:text-2xl">Les promotions du moment</h2></div><span className="text-[9px] font-black text-amber-200">{promotionProducts.length} offre(s)</span></div><div className="scrollbar-hide mt-4 flex gap-3 overflow-x-auto pb-1">{promotionProducts.slice(0, 6).map((product) => <Link key={product.id} to={getZandofyProductPath(product)} className="group w-[220px] shrink-0 overflow-hidden rounded-xl border border-amber-300/18 bg-[#151006]"><div className="relative aspect-[16/10] overflow-hidden"><img loading="lazy" decoding="async" src={product.coverURL} alt={product.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" /><span className="absolute left-2 top-2 rounded-full bg-amber-300 px-2 py-1 text-[8px] font-black uppercase text-black">Promo</span></div><div className="p-3"><p className="truncate text-xs font-black">{product.title}</p><div className="mt-2 flex items-center gap-2"><span className="text-sm font-black text-amber-200">{product.salePrice?.toLocaleString('fr-FR')} {product.currency}</span><span className="text-[9px] font-bold text-white/35 line-through">{product.regularPrice.toLocaleString('fr-FR')} {product.currency}</span></div></div></Link>)}</div></section>}
 
-      <section id="products" className="scroll-mt-24 mt-9 border-y border-white/10 bg-[#071007]"><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Le catalogue</p><h2 className="mt-1 text-xl font-black sm:text-2xl">Produits de la boutique</h2><p className="mt-2 max-w-xl text-xs font-semibold leading-relaxed text-white/44">Produits physiques et digitaux publiés par {publicStore.name}.</p></div><div className="relative w-full sm:max-w-[250px]"><AfriZiaIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35" /><input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Rechercher dans la boutique" className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.05] pl-9 pr-3 text-xs font-bold outline-none focus:border-[#15EA3E]/45" /></div></div><div className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto pb-1">{['Tout', ...collections].map((collection) => <button key={collection} type="button" onClick={() => setActiveCollection(collection)} className={cn('shrink-0 rounded-full border px-3 py-2 text-[9px] font-black', activeCollection === collection ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/55')}>{collection}</button>)}</div>{visibleProducts.length > 0 ? <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{visibleProducts.slice(0, 16).map((product) => <article key={product.id} className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b130b] transition-colors hover:border-[#15EA3E]/35"><Link to={getZandofyProductPath(product)} onClick={() => { void recordZandofyAnalyticsEvent({ storeId: publicStore.id, eventType: 'product_view', productId: product.id, country: profile?.country || publicStore.country, city: profile?.city || publicStore.city }); }} className="block"><div className="relative aspect-square overflow-hidden"><img src={product.coverURL} alt={product.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />{product.salePrice !== undefined && product.salePrice < product.regularPrice && <span className="absolute left-2 top-2 rounded-full bg-amber-300 px-2 py-1 text-[8px] font-black text-black">PROMO</span>}</div><div className="p-3"><p className="line-clamp-2 min-h-[30px] text-[11px] font-black leading-tight">{product.title}</p><p className="mt-2 truncate text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">{product.productKind === 'physical' ? product.catalogCategory || 'Produit physique' : product.digitalType}</p><div className="mt-1 flex flex-wrap items-baseline gap-1"><span className="text-xs font-black">{product.isFree ? 'Gratuit' : `${product.price.toLocaleString('fr-FR')} ${product.currency}`}</span>{product.salePrice !== undefined && product.salePrice < product.regularPrice && <span className="text-[8px] font-bold text-white/35 line-through">{product.regularPrice.toLocaleString('fr-FR')} {product.currency}</span>}</div>{publicStore.settings.showInventory && product.productKind === 'physical' && product.stockMode === 'tracked' && <p className={`mt-1 text-[8px] font-bold ${product.stock && product.stock > 0 ? 'text-white/42' : 'text-red-300'}`}>{product.stock && product.stock > 0 ? `${product.stock} disponible(s)` : 'Rupture de stock'}</p>}</div></Link><Link to={getZandofyProductPath(product)} className="flex items-center justify-between border-t border-white/8 px-3 py-2.5 text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">Voir le détail <AfriZiaIcon name="arrow" size={11} /></Link></article>)}</div> : <div className="mt-5 border border-dashed border-white/14 p-8 text-center"><AfriZiaIcon name="market" size={28} className="mx-auto text-[#15EA3E]" /><h3 className="mt-3 text-base font-black">{products.length ? 'Aucun résultat' : 'Catalogue bientôt disponible'}</h3><p className="mt-2 text-xs font-semibold text-white/42">{products.length ? 'Aucun produit ne correspond à ta recherche.' : 'Les produits de cette boutique apparaîtront ici.'}</p></div>}</div></section>
+      <section id="products" className="scroll-mt-24 mt-9 border-y border-white/10 bg-[#071007]"><div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8"><div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Le catalogue</p><h2 className="mt-1 text-xl font-black sm:text-2xl">Produits de la boutique</h2><p className="mt-2 max-w-xl text-xs font-semibold leading-relaxed text-white/44">Produits physiques et digitaux publiés par {publicStore.name}.</p></div><div className="relative w-full sm:max-w-[250px]"><AfriZiaIcon name="search" size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-white/35" /><input value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Rechercher dans la boutique" className="h-10 w-full rounded-xl border border-white/10 bg-white/[0.05] pl-9 pr-3 text-xs font-bold outline-none focus:border-[#15EA3E]/45" /></div></div><div className="scrollbar-hide mt-4 flex gap-2 overflow-x-auto pb-1">{['Tout', ...collections].map((collection) => <button key={collection} type="button" onClick={() => setActiveCollection(collection)} className={cn('shrink-0 rounded-full border px-3 py-2 text-[9px] font-black', activeCollection === collection ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/55')}>{collection}</button>)}</div>{visibleProducts.length > 0 ? <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">{visibleProducts.slice(0, 16).map((product) => <article key={product.id} className="group overflow-hidden rounded-xl border border-white/10 bg-[#0b130b] transition-colors hover:border-[#15EA3E]/35"><Link to={getZandofyProductPath(product)} onClick={() => { void recordZandofyAnalyticsEvent({ storeId: publicStore.id, eventType: 'product_view', productId: product.id, country: profile?.country || publicStore.country, city: profile?.city || publicStore.city }); }} className="block"><div className="relative aspect-square overflow-hidden"><img loading="lazy" decoding="async" src={product.coverURL} alt={product.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />{product.salePrice !== undefined && product.salePrice < product.regularPrice && <span className="absolute left-2 top-2 rounded-full bg-amber-300 px-2 py-1 text-[8px] font-black text-black">PROMO</span>}</div><div className="p-3"><p className="line-clamp-2 min-h-[30px] text-[11px] font-black leading-tight">{product.title}</p><p className="mt-2 truncate text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">{product.productKind === 'physical' ? product.catalogCategory || 'Produit physique' : product.digitalType}</p><div className="mt-1 flex flex-wrap items-baseline gap-1"><span className="text-xs font-black">{product.isFree ? 'Gratuit' : `${product.price.toLocaleString('fr-FR')} ${product.currency}`}</span>{product.salePrice !== undefined && product.salePrice < product.regularPrice && <span className="text-[8px] font-bold text-white/35 line-through">{product.regularPrice.toLocaleString('fr-FR')} {product.currency}</span>}</div>{publicStore.settings.showInventory && product.productKind === 'physical' && product.stockMode === 'tracked' && <p className={`mt-1 text-[8px] font-bold ${product.stock && product.stock > 0 ? 'text-white/42' : 'text-red-300'}`}>{product.stock && product.stock > 0 ? `${product.stock} disponible(s)` : 'Rupture de stock'}</p>}</div></Link><Link to={getZandofyProductPath(product)} className="flex items-center justify-between border-t border-white/8 px-3 py-2.5 text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">Voir le détail <AfriZiaIcon name="arrow" size={11} /></Link></article>)}</div> : <div className="mt-5 border border-dashed border-white/14 p-8 text-center"><AfriZiaIcon name="market" size={28} className="mx-auto text-[#15EA3E]" /><h3 className="mt-3 text-base font-black">{products.length ? 'Aucun résultat' : 'Catalogue bientôt disponible'}</h3><p className="mt-2 text-xs font-semibold text-white/42">{products.length ? 'Aucun produit ne correspond à ta recherche.' : 'Les produits de cette boutique apparaîtront ici.'}</p></div>}</div></section>
 
-      <section id="about" className="scroll-mt-24 border-b border-white/10"><div className="mx-auto grid max-w-6xl gap-7 px-4 py-9 sm:px-6 lg:grid-cols-[.85fr_1.15fr] lg:px-8"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">À propos de la boutique</p><h2 className="mt-2 text-2xl font-black">Une vitrine pensée pour acheter en confiance.</h2><p className="mt-3 text-sm font-semibold leading-relaxed text-white/52">{publicStore.tagline} Cette boutique rassemble ses collections dans un espace simple à parcourir, avec un paiement sécurisé et un accompagnement direct.</p><div className="mt-5 flex items-center gap-3"><img src={publicStore.logoURL} alt="" className="h-11 w-11 rounded-xl object-cover" /><div><p className="text-xs font-black">{publicStore.ownerName}</p><p className="mt-1 text-[10px] font-semibold text-white/40">Vendeur · {publicStore.city}, {publicStore.country}</p></div></div></div><div className="grid gap-5 sm:grid-cols-3"><div><AfriZiaIcon name="pay" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Paiement AfriSpay</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Paie depuis ton portefeuille et retrouve ton achat dans tes commandes.</p></div><div><AfriZiaIcon name="chat" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Échange direct</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Une question? Contacte directement la boutique.</p></div><div><AfriZiaIcon name="shield" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Achat suivi</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Retrouve le détail et le statut de tes commandes à tout moment.</p></div></div></div></section>
+      <section id="about" className="scroll-mt-24 border-b border-white/10"><div className="mx-auto grid max-w-6xl gap-7 px-4 py-9 sm:px-6 lg:grid-cols-[.85fr_1.15fr] lg:px-8"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">À propos de la boutique</p><h2 className="mt-2 text-2xl font-black">Une vitrine pensée pour acheter en confiance.</h2><p className="mt-3 text-sm font-semibold leading-relaxed text-white/52">{publicStore.tagline} Cette boutique rassemble ses collections dans un espace simple à parcourir, avec un paiement sécurisé et un accompagnement direct.</p><div className="mt-5 flex items-center gap-3"><img loading="lazy" decoding="async" src={publicStore.logoURL} alt="" className="h-11 w-11 rounded-xl object-cover" /><div><p className="text-xs font-black">{publicStore.ownerName}</p><p className="mt-1 text-[10px] font-semibold text-white/40">Vendeur · {publicStore.city}, {publicStore.country}</p></div></div></div><div className="grid gap-5 sm:grid-cols-3"><div><AfriZiaIcon name="pay" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Paiement ZikPay</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Paie depuis ton portefeuille et retrouve ton achat dans tes commandes.</p></div><div><AfriZiaIcon name="chat" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Échange direct</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Une question? Contacte directement la boutique.</p></div><div><AfriZiaIcon name="shield" size={20} className="text-[#15EA3E]" /><h3 className="mt-3 text-sm font-black">Achat suivi</h3><p className="mt-2 text-[10px] font-semibold leading-relaxed text-white/42">Retrouve le détail et le statut de tes commandes à tout moment.</p></div></div></div></section>
 
       <section id="contact" className="scroll-mt-24 mx-auto max-w-6xl px-4 pt-9 sm:px-6 lg:px-8"><div className="flex flex-col justify-between gap-5 border-y border-[#15EA3E]/18 bg-[#071007] px-5 py-6 sm:flex-row sm:items-center"><div><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Besoin d'aide?</p><h2 className="mt-2 text-xl font-black">Parle avec {publicStore.name}.</h2><p className="mt-2 text-xs font-semibold text-white/44">Une question sur les produits, la livraison ou une commande?</p>{publicStore.settings.showStoreContact && (publicStore.settings.customerEmail || publicStore.settings.customerPhone || publicStore.settings.businessAddress) && <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[10px] font-bold text-white/56">{publicStore.settings.customerEmail && <a href={`mailto:${publicStore.settings.customerEmail}`} className="text-[#15EA3E]">{publicStore.settings.customerEmail}</a>}{publicStore.settings.customerPhone && <a href={`tel:${publicStore.settings.customerPhone}`} className="text-[#15EA3E]">{publicStore.settings.customerPhone}</a>}{publicStore.settings.businessAddress && <span>{publicStore.settings.businessAddress}</span>}</div>}</div><div className="flex w-full gap-2 sm:w-auto"><Link to={`/chat?contact=${encodeURIComponent(publicStore.ownerId)}&name=${encodeURIComponent(publicStore.ownerName)}&store=${publicStore.id}`} className="flex-1 rounded-xl bg-[#15EA3E] px-4 py-3 text-center text-[10px] font-black uppercase tracking-wider text-black sm:flex-none">Contacter</Link><button type="button" onClick={() => void shareStore()} className="flex-1 rounded-xl border border-white/12 bg-black/20 px-4 py-3 text-[10px] font-black uppercase tracking-wider text-white/75 sm:flex-none">Partager</button></div></div></section>
 
@@ -3324,7 +3324,7 @@ export function ZandofyPublicStoreScreen() {
 
       <section className="mx-auto max-w-6xl px-4 pt-8 sm:px-6 lg:px-8"><button type="button" onClick={() => void reportStore()} disabled={submittingFeedback} className="w-full border border-red-500/30 bg-red-500/10 px-4 py-3 text-[10px] font-black uppercase tracking-[0.18em] text-red-300 disabled:opacity-50">Signaler cette boutique</button>{feedbackStatus && <p className="mt-3 border border-white/10 bg-white/[0.04] p-3 text-center text-xs font-bold text-white/58">{feedbackStatus}</p>}</section>
 
-      <footer className="mx-auto mt-10 max-w-6xl border-t border-white/10 px-4 pb-8 pt-7 sm:px-6 lg:px-8"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start"><div className="flex items-center gap-3"><img src={publicStore.logoURL} alt="" className="h-10 w-10 rounded-xl object-cover" /><div><p className="text-sm font-black">{publicStore.name}</p><p className="mt-1 text-[9px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Boutique Zandofy</p></div></div><div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-bold text-white/45"><a href="#store-top" className="hover:text-[#15EA3E]">Accueil</a><a href="#products" className="hover:text-[#15EA3E]">Produits</a><a href="#promos" className="hover:text-[#15EA3E]">Promotions</a><a href="/market/orders?module=zandofy&view=purchases" className="hover:text-[#15EA3E]">Mes achats</a><a href="#contact" className="hover:text-[#15EA3E]">Contact</a></div></div><div className="mt-7 flex flex-col justify-between gap-2 border-t border-white/8 pt-4 text-[9px] font-semibold text-white/28 sm:flex-row"><span>{publicStore.city}, {publicStore.country}</span><span>Propulsé par Zandofy · AfriZia</span></div></footer>
+      <footer className="mx-auto mt-10 max-w-6xl border-t border-white/10 px-4 pb-8 pt-7 sm:px-6 lg:px-8"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start"><div className="flex items-center gap-3"><img loading="lazy" decoding="async" src={publicStore.logoURL} alt="" className="h-10 w-10 rounded-xl object-cover" /><div><p className="text-sm font-black">{publicStore.name}</p><p className="mt-1 text-[9px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Boutique Zandofy</p></div></div><div className="flex flex-wrap gap-x-5 gap-y-2 text-[10px] font-bold text-white/45"><a href="#store-top" className="hover:text-[#15EA3E]">Accueil</a><a href="#products" className="hover:text-[#15EA3E]">Produits</a><a href="#promos" className="hover:text-[#15EA3E]">Promotions</a><a href="/market/orders?module=zandofy&view=purchases" className="hover:text-[#15EA3E]">Mes achats</a><a href="#contact" className="hover:text-[#15EA3E]">Contact</a></div></div><div className="mt-7 flex flex-col justify-between gap-2 border-t border-white/8 pt-4 text-[9px] font-semibold text-white/28 sm:flex-row"><span>{publicStore.city}, {publicStore.country}</span><span>Propulsé par Zandofy · AfriZia</span></div></footer>
     </main>
   );
 }
@@ -3373,7 +3373,7 @@ export function ZikMartMarketplaceScreen() {
         <div className="scrollbar-hide mt-3 flex gap-2 overflow-x-auto pb-1"><button type="button" onClick={() => setCategory('Tout')} className={cn('shrink-0 rounded-full px-3 py-2 text-[9px] font-black', category === 'Tout' ? 'bg-[#15EA3E] text-black' : 'border border-white/10 text-white/50')}>Tout</button>{categories.map((item) => <button key={item} type="button" onClick={() => setCategory(item)} className={cn('shrink-0 rounded-full px-3 py-2 text-[9px] font-black', category === item ? 'bg-[#15EA3E] text-black' : 'border border-white/10 text-white/50')}>{item}</button>)}</div>
       </header>
       <section className="px-4 pt-5"><div className="rounded-[1.7rem] border border-[#15EA3E]/18 bg-[radial-gradient(circle_at_10%_10%,rgba(21,234,62,0.18),transparent_36%),#071007] p-5"><p className="text-[9px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Marketplace fournisseur</p><h2 className="mt-2 text-2xl font-black">Des produits, des sources, une marge claire.</h2><p className="mt-2 text-xs font-semibold leading-relaxed text-white/45">ZikMart rassemble les produits physiques publiés volontairement depuis les boutiques Zandofy.</p></div></section>
-      <section className="grid grid-cols-2 gap-3 px-4 pt-5">{products.map((product) => <article key={product.id} className="overflow-hidden rounded-[1.4rem] border border-white/10 bg-white/[0.04]"><Link to={getZikMartProductPath(product)} className="block"><img src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-32 w-full object-cover" /><div className="p-3"><p className="line-clamp-2 min-h-[32px] text-xs font-black">{product.title}</p><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">{product.catalogCategory || 'Autres'}</p><p className="mt-1 text-sm font-black">{formatZandofyMoney(product.price || 0, product.currency)}</p><p className="mt-2 text-[9px] font-semibold text-white/42">{product.supplierName || 'Vendeur direct'}{product.supplierLeadTimeDays ? ` · ${product.supplierLeadTimeDays} j` : ''}</p></div></Link><div className="grid grid-cols-2 gap-2 p-3 pt-0"><button type="button" onClick={() => openCheckout(toCheckoutProduct(product))} className="rounded-xl border border-white/10 bg-black/20 py-2.5 text-[9px] font-black uppercase tracking-wider text-white/70">Acheter</button><button type="button" onClick={() => addToStore(product)} className="rounded-xl bg-[#15EA3E] py-2.5 text-[9px] font-black uppercase tracking-wider text-black">Ajouter</button></div></article>)}</section>
+      <section className="grid grid-cols-2 gap-3 px-4 pt-5">{products.map((product) => <article key={product.id} className="overflow-hidden rounded-[1.4rem] border border-white/10 bg-white/[0.04]"><Link to={getZikMartProductPath(product)} className="block"><img loading="lazy" decoding="async" src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-32 w-full object-cover" /><div className="p-3"><p className="line-clamp-2 min-h-[32px] text-xs font-black">{product.title}</p><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">{product.catalogCategory || 'Autres'}</p><p className="mt-1 text-sm font-black">{formatZandofyMoney(product.price || 0, product.currency)}</p><p className="mt-2 text-[9px] font-semibold text-white/42">{product.supplierName || 'Vendeur direct'}{product.supplierLeadTimeDays ? ` · ${product.supplierLeadTimeDays} j` : ''}</p></div></Link><div className="grid grid-cols-2 gap-2 p-3 pt-0"><button type="button" onClick={() => openCheckout(toCheckoutProduct(product))} className="rounded-xl border border-white/10 bg-black/20 py-2.5 text-[9px] font-black uppercase tracking-wider text-white/70">Acheter</button><button type="button" onClick={() => addToStore(product)} className="rounded-xl bg-[#15EA3E] py-2.5 text-[9px] font-black uppercase tracking-wider text-black">Ajouter</button></div></article>)}</section>
       {!products.length && <p className="mx-4 mt-5 rounded-2xl border border-dashed border-white/14 p-6 text-center text-xs font-bold text-white/45">Aucun produit ZikMart ne correspond à ta recherche.</p>}
     </main>
   );

@@ -25,7 +25,13 @@ import {
   ShoppingCart,
   Truck,
   Users,
-  WandSparkles
+  WandSparkles,
+  MapPin,
+  MessageSquareMore,
+  Search,
+  Mic,
+  Camera,
+  Flame
 } from 'lucide-react';
 
 type SortMode = 'popular' | 'newest' | 'village' | 'price';
@@ -121,6 +127,20 @@ const zandoTools = [
   { id: 'custom', title: 'Personnalisation rapide', subtitle: 'Produits sur mesure', icon: WandSparkles, tone: 'from-[#F59E0B] to-[#EA7A0B]' },
   { id: 'inspiration', title: 'Inspiration', subtitle: 'Découvrez les tendances', icon: Lightbulb, tone: 'from-[#8B5CF6] to-[#6D28D9]' }
 ] as const;
+
+const ZANDO_TOOL_CHIPS: Record<string, { label: string; tone: string }> = {
+  categories: { label: 'Catégories', tone: 'is-green' },
+  quote: { label: 'Devis', tone: 'is-blue' },
+  custom: { label: 'Personnaliser', tone: 'is-orange' },
+  inspiration: { label: 'Idées', tone: 'is-purple' }
+};
+
+const toMillis = (value: unknown) => {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string') return Date.parse(value) || 0;
+  if (value && typeof value === 'object' && 'seconds' in value) return Number((value as { seconds?: number }).seconds || 0) * 1000;
+  return 0;
+};
 
 const buyingModes = [
   { id: 'retail', title: 'Détail', subtitle: 'À l’unité', body: 'Pour vos besoins personnels', icon: ShoppingBag },
@@ -248,7 +268,7 @@ function MiniMarketCard({ product, label }: { key?: React.Key; product: AfriMark
       className="market-shelf-card w-[148px] shrink-0 overflow-hidden rounded-[1.15rem] border border-white/10 bg-white/[0.04] text-left active:scale-[0.98]"
     >
       <div className="relative h-28 bg-[#050505]">
-        <img src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-full w-full object-cover" />
         {label && (
           <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">
             {label}
@@ -307,6 +327,39 @@ export default function MarketHome() {
   const activeChannel = marketChannels.find((channel) => channel.id === activeChannelId) || marketChannels[0];
   const subsectionFilters = ['Tous', ...activeChannel.subsections];
   const normalizedQuery = query.trim().toLowerCase();
+
+  const userInitials = useMemo(() => {
+    const name = String(profile?.displayName || profile?.businessName || user?.displayName || '').trim();
+    return name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+  }, [profile?.displayName, profile?.businessName, user?.displayName]);
+
+  const deliveryPlace = [profile?.city, profile?.country].filter(Boolean).join(', ');
+
+  // Catégories en « stories » : une image réelle par catégorie, anneau vert s'il y a des nouveautés (7 jours).
+  const categoryStories = useMemo(() => {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const stories = new Map<string, { name: string; image: string; fresh: boolean }>();
+    marketProducts.forEach((product) => {
+      if (!product.category) return;
+      const current = stories.get(product.category);
+      const fresh = toMillis(product.createdAt) > weekAgo;
+      if (!current) stories.set(product.category, { name: product.category, image: product.coverURL, fresh });
+      else if (fresh || !current.image) stories.set(product.category, { ...current, image: current.image || product.coverURL, fresh: current.fresh || fresh });
+    });
+    return [...stories.values()].sort((first, second) => Number(second.fresh) - Number(first.fresh)).slice(0, 10);
+  }, [marketProducts]);
+
+  // Offres flash : uniquement de vraies réductions (prix barré > prix promo).
+  const flashOffers = useMemo(() => marketProducts
+    .filter((product) => Number(product.regularPrice) > 0 && Number(product.salePrice) > 0 && Number(product.salePrice) < Number(product.regularPrice))
+    .map((product) => ({
+      product,
+      salePrice: Number(product.salePrice),
+      discount: Math.round((1 - Number(product.salePrice) / Number(product.regularPrice)) * 100)
+    }))
+    .filter((offer) => offer.discount >= 1)
+    .sort((first, second) => second.discount - first.discount)
+    .slice(0, 4), [marketProducts]);
 
   const filteredProducts = useMemo(() => {
     const nextProducts = marketProducts.filter((product) => {
@@ -530,64 +583,49 @@ export default function MarketHome() {
 
   return (
     <div className="market-home flex min-h-full w-full max-w-full flex-col overflow-x-hidden bg-black text-white">
-      <div className="market-home-search-shell sticky top-0 z-40 bg-black/70 px-4 py-3 backdrop-blur-xl">
+      <div className="zando-top px-4 pb-1 pt-4">
         <input ref={photoInputRef} type="file" accept="image/*" capture="environment" onChange={handlePhotoSearch} className="hidden" />
-        <div className="mb-2.5 flex items-center justify-between gap-2">
-          <Link to="/market" className="flex min-w-0 items-center gap-2">
-            <img src={ZANDO_ICON} alt="" className="h-9 w-9 shrink-0 object-contain" />
-            <span className="min-w-0">
-              <span className="block text-[19px] font-black leading-none text-[#15EA3E]">Zando</span>
-              <span className="mt-0.5 block truncate text-[9px] font-bold text-white/55">L’Afrique à portée de clic</span>
+        <div className="flex items-center gap-3">
+          <Link to={user ? '/profile' : '/login'} className="zando-avatar flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full text-[15px] font-black" aria-label="Mon compte">
+            {profile?.photoURL ? <img loading="lazy" decoding="async" src={profile.photoURL} alt="" className="h-full w-full object-cover" /> : (userInitials || <AfriZiaIcon name="profile" size={18} />)}
+          </Link>
+          <Link to={user ? '/profile?panel=profile' : '/login'} className="min-w-0 flex-1">
+            <span className="zando-muted block text-[11.5px] font-semibold">Livraison à</span>
+            <span className="zando-ink flex items-center gap-1 text-[15px] font-black leading-tight">
+              <MapPin size={15} className="zando-green shrink-0" />
+              <span className="truncate">{deliveryPlace || 'Choisir mon adresse'}</span>
             </span>
           </Link>
-          <div className="flex shrink-0 items-center gap-1">
-            <Link to="/chat" className="flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Messages">
-              <MessageCircle size={19} />
-            </Link>
-            <Link to="/notifications" className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Notifications">
-              <Bell size={19} />
-              {unreadNotifications > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#FF6A00] px-1 text-[8px] font-black text-white">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
-            </Link>
-            <button type="button" onClick={openCart} className="relative flex h-9 w-9 items-center justify-center rounded-xl text-white/80" aria-label="Panier">
-              <ShoppingCart size={19} />
-              {cart.length > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#15EA3E] px-1 text-[8px] font-black text-black">{cart.length}</span>}
-            </button>
-            <Link to={user ? '/profile' : '/login'} className="ml-0.5 flex h-9 w-9 items-center justify-center overflow-hidden rounded-full border border-[#15EA3E]/40 bg-white/[0.05] text-[#15EA3E]" aria-label="Mon compte">
-              {profile?.photoURL ? <img src={profile.photoURL} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="profile" size={16} />}
-            </Link>
-          </div>
+          <Link to="/chat" className="zando-soft-square flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem]" aria-label="Messages">
+            <MessageSquareMore size={20} />
+          </Link>
+          <button type="button" onClick={openCart} className="zando-cart relative flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem]" aria-label="Panier">
+            <ShoppingCart size={20} />
+            {cart.length > 0 && <span className="zando-cart-badge absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[10px] font-black">{cart.length}</span>}
+          </button>
         </div>
-        <div className="market-search-bar flex min-w-0 items-center gap-2 rounded-[1.25rem] border border-[#15EA3E]/18 bg-[#071007]/95 p-2 shadow-[0_18px_38px_rgba(0,0,0,0.34)] transition-colors focus-within:border-[#15EA3E]/55">
-            <AfriZiaIcon name="search" size={18} className="shrink-0 text-[#15EA3E]" />
-            <input
-              type="text"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Rechercher un produit, fournisseur ou service..."
-              className="h-9 w-full min-w-0 border-none bg-transparent text-sm font-semibold text-white outline-none placeholder:text-white/35"
-            />
-            <button
-              type="button"
-              onClick={startVoiceSearch}
-              className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors',
-                listening ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/70'
-              )}
-              aria-label="Recherche vocale"
-            >
-              <AfriZiaIcon name="mic" size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => photoInputRef.current?.click()}
-              className={cn(
-                'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition-colors',
-                imageSearchPreview ? 'border-[#15EA3E] bg-[#15EA3E] text-black' : 'border-white/10 bg-white/[0.04] text-white/70'
-              )}
-              aria-label="Recherche par photo"
-            >
-              <AfriZiaIcon name="camera" size={15} />
-            </button>
+
+        <Link to="/market" className="mt-4 flex items-end gap-2.5">
+          <span className="zando-brand-tile flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.9rem]"><ShoppingBag size={19} /></span>
+          <span className="zando-ink text-[30px] font-black leading-none tracking-tight">Zando<span className="zando-green">.</span></span>
+          <span className="zando-muted mb-0.5 truncate text-[12px] font-semibold">L’Afrique à portée de main</span>
+        </Link>
+
+        <div className="zando-search mt-4 flex min-w-0 items-center gap-2 rounded-full py-1.5 pl-4 pr-1.5">
+          <Search size={18} className="zando-muted shrink-0" />
+          <input
+            type="text"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Rechercher un produit..."
+            className="zando-ink h-9 w-full min-w-0 border-none bg-transparent text-[14px] font-semibold outline-none"
+          />
+          <button type="button" onClick={startVoiceSearch} className={cn('zando-search-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full', listening && 'is-active')} aria-label="Recherche vocale">
+            <Mic size={17} />
+          </button>
+          <button type="button" onClick={() => photoInputRef.current?.click()} className={cn('zando-search-btn flex h-9 w-9 shrink-0 items-center justify-center rounded-full', imageSearchPreview && 'is-active')} aria-label="Recherche par photo">
+            <Camera size={17} />
+          </button>
         </div>
         {searchStatus && (
           <p className="mt-2 rounded-full border border-[#15EA3E]/20 bg-[#15EA3E]/10 px-3 py-1.5 text-[10px] font-bold text-[#15EA3E]">
@@ -597,7 +635,7 @@ export default function MarketHome() {
         {imageSearchPreview && (
           <div className="mt-3 rounded-[1.25rem] border border-white/10 bg-[#050505]/95 p-3 shadow-[0_18px_38px_rgba(0,0,0,0.32)]">
             <div className="flex gap-3">
-              <img src={imageSearchPreview} alt="Recherche image" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={imageSearchPreview} alt="Recherche image" className="h-20 w-20 shrink-0 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -640,118 +678,82 @@ export default function MarketHome() {
         )}
       </div>
 
-      <section className="grid grid-cols-4 gap-2 px-4 pt-3">
+      {categoryStories.length > 0 && (
+        <section className="scrollbar-hide flex gap-3 overflow-x-auto px-4 pt-3" aria-label="Catégories">
+          {categoryStories.map((story) => (
+            <button
+              key={story.name}
+              type="button"
+              onClick={() => { setActiveCategory(story.name); categoriesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }}
+              className="flex w-[4.4rem] shrink-0 flex-col items-center gap-1.5"
+            >
+              <span className={cn('zando-story-ring flex h-[4.2rem] w-[4.2rem] items-center justify-center rounded-full p-[3px]', story.fresh && 'is-fresh', activeCategory === story.name && 'is-fresh')}>
+                <img loading="lazy" decoding="async" src={story.image || '/afrimarket.jpeg'} alt="" className="h-full w-full rounded-full object-cover" />
+              </span>
+              <span className="zando-ink w-full truncate text-center text-[11.5px] font-bold">{story.name}</span>
+            </button>
+          ))}
+        </section>
+      )}
+
+      <section className="scrollbar-hide flex gap-2 overflow-x-auto px-4 pt-3" aria-label="Outils Zando">
         {zandoTools.map((tool) => {
           const Icon = tool.icon;
+          const chip = ZANDO_TOOL_CHIPS[tool.id];
           return (
-            <button
-              key={tool.id}
-              type="button"
-              onClick={() => handleTool(tool.id)}
-              className={cn('flex min-h-[78px] flex-col items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br px-1.5 py-2 text-center text-white shadow-[0_10px_22px_rgba(0,0,0,0.25)] active:scale-[0.97]', tool.tone)}
-              title={tool.subtitle}
-            >
-              <Icon size={19} />
-              <span className="text-[9.5px] font-black leading-tight">{tool.title}</span>
+            <button key={tool.id} type="button" onClick={() => handleTool(tool.id)} className={cn('zando-chip flex h-10 shrink-0 items-center gap-2 rounded-full px-4 text-[13px] font-black', chip.tone)} title={tool.subtitle}>
+              <Icon size={16} /> {chip.label}
             </button>
           );
         })}
       </section>
 
-      <section className="w-full max-w-full overflow-hidden px-4 pt-3">
-        <div className="market-hero relative h-[250px] w-full max-w-full overflow-hidden rounded-[1.75rem] border border-[#15EA3E]/22 bg-[#071007] shadow-[0_22px_54px_rgba(0,0,0,0.36),0_0_42px_rgba(21,234,62,0.08)]">
-          {bannerSlides.map((slide, index) => (
-            <img
-              key={slide.image}
-              src={slide.image}
-              alt=""
-              loading={index === 0 ? 'eager' : 'lazy'}
-              decoding="async"
-              className={cn(
-                'absolute inset-0 h-full w-full select-none object-cover transition-opacity duration-700',
-                index === activeBannerIndex ? 'opacity-100' : 'opacity-0'
-              )}
-            />
-          ))}
-          <div className="absolute inset-0 bg-[linear-gradient(90deg,rgba(0,0,0,0.88),rgba(0,0,0,0.48),rgba(0,0,0,0.14)),radial-gradient(circle_at_18%_20%,rgba(21,234,62,0.34),transparent_34%)]" />
-          <div className="relative z-10 flex h-full min-w-0 flex-col justify-between p-4">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[1.25rem] border border-white/15 bg-black/35 p-2 backdrop-blur">
-                <img src="/afrimarket sans nom icone sans fond.png" alt="AfriMarket" className="h-full w-full object-contain" />
-              </div>
-              <div className="flex gap-1.5">
-                {bannerSlides.map((slide, index) => (
-                  <button
-                    key={slide.image}
-                    type="button"
-                    onClick={() => setActiveBannerIndex(index)}
-                    className={cn(
-                      'h-1.5 rounded-full transition-all',
-                      index === activeBannerIndex ? 'w-7 bg-[#15EA3E]' : 'w-2.5 bg-white/35'
-                    )}
-                    aria-label={`Voir la bannière ${index + 1}`}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="min-h-[96px] max-w-[82%] min-w-0">
-              <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">{bannerSlides[activeBannerIndex].eyebrow}</p>
-              <h1 className="mt-2 line-clamp-2 text-2xl font-black leading-[1.05] text-white">{bannerSlides[activeBannerIndex].title}</h1>
-              <p className="mt-2 line-clamp-2 text-xs font-semibold leading-relaxed text-white/68">
-                {bannerSlides[activeBannerIndex].body}
-              </p>
-            </div>
-            <div className="flex h-8 max-w-full gap-2 overflow-x-auto overflow-y-hidden scrollbar-hide">
-              {marketChannels.filter((channel) => channel.id !== 'all').map((channel) => (
+      <section className="px-4 pt-4">
+        <div className="zando-modes relative overflow-hidden rounded-[1.7rem] p-4">
+          <h2 className="zando-on-dark text-[17px] font-black">Comment voulez-vous acheter ?</h2>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {buyingModes.map((mode) => {
+              const Icon = mode.icon;
+              const active = activeBuyingMode === mode.id;
+              return (
                 <button
-                  key={channel.id}
+                  key={mode.id}
                   type="button"
-                  onClick={() => {
-                    setActiveChannelId(channel.id);
-                    setActiveSubsection('Tous');
-                  }}
-                  className={cn(
-                    'shrink-0 rounded-full border px-3 py-1.5 text-[9px] font-black uppercase tracking-wider backdrop-blur transition-colors',
-                    activeChannelId === channel.id
-                      ? 'border-[#15EA3E] bg-[#15EA3E] text-black'
-                      : 'border-white/15 bg-black/32 text-white/72'
-                  )}
+                  onClick={() => chooseBuyingMode(mode.id)}
+                  aria-pressed={active}
+                  className={cn('zando-mode flex min-h-[6.2rem] flex-col justify-between rounded-[1.15rem] p-3 text-left', active && 'is-active')}
                 >
-                  {channel.label}
+                  <Icon size={20} className="zando-mode-icon" />
+                  <span>
+                    <span className="zando-mode-title block text-[15px] font-black leading-tight">{mode.id === 'village' ? 'Village' : mode.title}</span>
+                    <span className="zando-mode-sub mt-0.5 block text-[11px] font-semibold leading-tight">{mode.subtitle}</span>
+                  </span>
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <section className="px-4 pt-4">
-        <h2 className="zando-light-text text-[15px] font-black text-white">Choisissez votre mode d’achat</h2>
-        <div className="mt-2.5 grid grid-cols-3 gap-2">
-          {buyingModes.map((mode) => {
-            const Icon = mode.icon;
-            const active = activeBuyingMode === mode.id;
-            return (
-              <button
-                key={mode.id}
-                type="button"
-                onClick={() => chooseBuyingMode(mode.id)}
-                className={cn(
-                  'zando-panel flex flex-col items-center gap-1 rounded-2xl border p-2.5 text-center transition-colors',
-                  active ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-white/[0.04]'
-                )}
-              >
-                <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', mode.id === 'village' ? 'bg-amber-300/20 text-amber-300' : 'bg-[#15EA3E]/15 text-[#15EA3E]')}>
-                  <Icon size={20} />
+      {flashOffers.length > 0 && (
+        <section className="px-4 pt-5">
+          <h2 className="zando-ink flex items-center gap-2 text-[18px] font-black"><Flame size={19} className="text-[#FF7A1A]" /> Offres flash</h2>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            {flashOffers.map(({ product, discount, salePrice }) => (
+              <Link key={product.id} to={`/market/${product.id}`} className="zando-card overflow-hidden rounded-[1.3rem]">
+                <span className="relative block aspect-[4/3] overflow-hidden">
+                  <img loading="lazy" decoding="async" src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-full w-full object-cover" />
+                  <span className="zando-flash-badge absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-black">−{discount} %</span>
                 </span>
-                <span className="text-[12px] font-black leading-tight text-white">{mode.title}</span>
-                <span className="text-[10px] font-bold text-[#15EA3E]">{mode.subtitle}</span>
-                <span className="text-[9px] font-semibold leading-tight text-white/50">{mode.body}</span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                <span className="block px-3 pb-3 pt-2">
+                  <span className="zando-ink block truncate text-[13px] font-black">{product.title}</span>
+                  <span className="zando-green block text-[15px] font-black">{formatMarketPrice(salePrice, product.currency || 'USD')}</span>
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section ref={villagePanelRef} className="scroll-mt-28 px-4 pt-3">
         <div className="zando-panel overflow-hidden rounded-[1.4rem] border border-amber-300/30 bg-[linear-gradient(135deg,rgba(251,191,36,0.10),rgba(21,234,62,0.06))] p-3.5">
@@ -924,12 +926,12 @@ export default function MarketHome() {
                     {formatMarketPrice(featuredProduct.villagePrice || featuredProduct.price, featuredProduct.currency)}
                   </span>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-white/44">
-                    Prêt pour AfriSpay et Safari
+                    Prêt pour ZikPay et Safari
                   </span>
                 </div>
               </div>
               <div className="h-28 w-28 shrink-0 overflow-hidden rounded-[1.35rem] border border-white/10 bg-black">
-                <img src={featuredProduct.coverURL || '/afrimarket.jpeg'} alt={featuredProduct.title} className="h-full w-full object-cover" />
+                <img loading="lazy" decoding="async" src={featuredProduct.coverURL || '/afrimarket.jpeg'} alt={featuredProduct.title} className="h-full w-full object-cover" />
               </div>
             </div>
 
@@ -945,7 +947,7 @@ export default function MarketHome() {
                     }}
                     className="flex min-w-[130px] items-center gap-2 rounded-2xl border border-white/10 bg-black/28 p-2 text-left"
                   >
-                    <img src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-10 w-10 shrink-0 rounded-xl object-cover" />
+                    <img loading="lazy" decoding="async" src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-10 w-10 shrink-0 rounded-xl object-cover" />
                     <div className="min-w-0">
                       <p className="truncate text-[10px] font-black text-white">{product.title}</p>
                       <p className="mt-0.5 text-[9px] font-bold text-[#15EA3E]">
@@ -1020,7 +1022,7 @@ export default function MarketHome() {
 
       <section className="px-4 pb-4">
         <div className="relative overflow-hidden rounded-[1.4rem] bg-[linear-gradient(120deg,#0B6B36,#0E9F4F)] p-4 text-white">
-          <img src="/zandofy/group-five-african-american-woman-with-shopping-carts-having-fun-together-outdoor.jpg" alt="" className="absolute inset-y-0 right-0 h-full w-[46%] object-cover opacity-90 [mask-image:linear-gradient(90deg,transparent,black_35%)]" />
+          <img loading="lazy" decoding="async" src="/zandofy/group-five-african-american-woman-with-shopping-carts-having-fun-together-outdoor.jpg" alt="" className="absolute inset-y-0 right-0 h-full w-[46%] object-cover opacity-90 [mask-image:linear-gradient(90deg,transparent,black_35%)]" />
           <div className="relative max-w-[60%]">
             <h2 className="text-[15px] font-black leading-tight">Rejoignez la communauté Zando</h2>
             <p className="mt-1.5 text-[11px] font-semibold leading-snug text-white/85">Des milliers de vendeurs, producteurs et acheteurs à travers l’Afrique.</p>
@@ -1051,7 +1053,7 @@ export default function MarketHome() {
 
       <footer className="zando-footer af-light-on-dark bg-[#0B1210] px-5 pb-28 pt-5 text-white">
         <div className="flex items-center gap-2">
-          <img src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
+          <img loading="lazy" decoding="async" src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
           <div>
             <p className="text-base font-black leading-none">Zando</p>
             <p className="mt-0.5 text-[10px] font-semibold text-white/55">L’Afrique à portée de clic</p>

@@ -29,7 +29,7 @@ type BusinessAccountProfile = {
 const defaultActions: BusinessAction[] = [
   { label: 'Publier', description: 'Mettre une offre en avant dans ABC.', icon: 'video', route: '/feed?publish=1', highlight: true },
   { label: 'Messages', description: 'Repondre aux clients et partenaires.', icon: 'chat', route: '/chat' },
-  { label: 'Encaisser', description: 'Suivre paiements et opérations AfriSpay.', icon: 'pay', route: '/wallet' }
+  { label: 'Encaisser', description: 'Suivre paiements et opérations ZikPay.', icon: 'pay', route: '/wallet' }
 ];
 
 const actionCatalog: Record<string, BusinessAction[]> = {
@@ -43,7 +43,7 @@ const actionCatalog: Record<string, BusinessAction[]> = {
     { label: 'Scanner', description: 'Valider un paiement QR.', icon: 'scan', route: '/scan', highlight: true },
     { label: 'Dépôt', description: 'Lancer une operation de dépôt.', icon: 'deposit', route: '/wallet?action=deposit' },
     { label: 'Retrait', description: 'Servir un retrait client.', icon: 'withdraw', route: '/wallet?action=withdraw' },
-    { label: 'Support', description: 'Assister les utilisateurs AfriSpay.', icon: 'chat', route: '/chat' }
+    { label: 'Support', description: 'Assister les utilisateurs ZikPay.', icon: 'chat', route: '/chat' }
   ],
   logistics: [
     { label: 'Demandes', description: 'Voir les courses, livraisons et missions.', icon: 'send', route: '/safari', highlight: true },
@@ -53,7 +53,7 @@ const actionCatalog: Record<string, BusinessAction[]> = {
   services: [
     { label: 'Publier service', description: 'Présenter une compétence ou offre.', icon: 'work', route: '/feed?publish=1', highlight: true },
     { label: 'Demandes', description: 'Repondre aux prospects.', icon: 'chat', route: '/chat' },
-    { label: 'Recevoir paiement', description: 'Facturer avec AfriSpay.', icon: 'pay', route: '/wallet' }
+    { label: 'Recevoir paiement', description: 'Facturer avec ZikPay.', icon: 'pay', route: '/wallet' }
   ],
   abc_media: [
     { label: 'Nouvelle vidéo', description: 'Publier une vidéo ABC marchande.', icon: 'video', route: '/feed?publish=1', highlight: true },

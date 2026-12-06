@@ -25,7 +25,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
       onClick={() => navigate(`/market/${product.id}`)}
     >
       <div className="relative mb-2 h-32 overflow-hidden rounded-[0.95rem] bg-[#050505]">
-        <img src={product.imageUrl || '/afrimarket.jpeg'} alt={product.name} className="h-full w-full object-cover" />
+        <img loading="lazy" decoding="async" src={product.imageUrl || '/afrimarket.jpeg'} alt={product.name} className="h-full w-full object-cover" />
         <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/72 px-2 py-1 text-[8px] font-black uppercase tracking-wider text-[#15EA3E]">
           <AfriZiaIcon name="shield" size={10} />
           Stand

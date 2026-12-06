@@ -542,7 +542,7 @@ export default function PublicProfileScreen() {
             </nav>
 
             <div className="relative h-32">
-              <img src={coverImage} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={coverImage} alt="" className="h-full w-full object-cover" />
               <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.30),rgba(0,0,0,0.86))]" />
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_10%,rgba(21,234,62,0.30),transparent_34%)]" />
               <div className="absolute inset-x-4 top-3 flex items-center gap-2">
@@ -566,7 +566,7 @@ export default function PublicProfileScreen() {
                 <div className="relative shrink-0">
                   <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-black bg-[#071007] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
                     {avatar ? (
-                      <img src={avatar} alt={displayName} className="h-full w-full object-cover" />
+                      <img loading="lazy" decoding="async" src={avatar} alt={displayName} className="h-full w-full object-cover" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-4xl font-black text-[#15EA3E]">
                         {displayName.slice(0, 1).toUpperCase()}
@@ -641,7 +641,7 @@ export default function PublicProfileScreen() {
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {shopLinks.map((link) => (
                     <Link key={link.id} to={link.to} className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.07] px-2.5 py-1.5 text-[11px] font-black text-white">
-                      {link.image ? <img src={link.image} alt="" className="h-4 w-4 object-contain" /> : null}
+                      {link.image ? <img loading="lazy" decoding="async" src={link.image} alt="" className="h-4 w-4 object-contain" /> : null}
                       {link.label}
                     </Link>
                   ))}
@@ -857,7 +857,7 @@ export default function PublicProfileScreen() {
                 <div className="mt-3 grid grid-cols-3 gap-1.5">
                   {feedEntries.map((entry) => (
                     <Link key={entry.id} to={entry.to} className="profile-public-content-card relative aspect-[3/4] overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
-                      <img src={entry.cover} alt={entry.title} className="h-full w-full object-cover" loading="lazy" />
+                      <img decoding="async" src={entry.cover} alt={entry.title} className="h-full w-full object-cover" loading="lazy" />
                       <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(0,0,0,0.88))]" />
                       {entry.kind === 'video' && (
                         <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/55 text-white">
@@ -897,7 +897,7 @@ export default function PublicProfileScreen() {
               <div className="text-center">
                 <p className="text-sm font-black">QR code du profil</p>
                 <p className="mt-1 text-[11px] font-semibold text-white/50">Scanne pour ouvrir le profil de {displayName}.</p>
-                <img
+                <img loading="lazy" decoding="async"
                   src={`https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=12&data=${encodeURIComponent(absoluteProfileURL)}`}
                   alt="QR code du profil"
                   className="mx-auto mt-4 h-52 w-52 rounded-2xl bg-white p-2"
@@ -917,18 +917,18 @@ export default function PublicProfileScreen() {
                 <div className="mt-3 overflow-hidden rounded-2xl border border-[#15EA3E]/30 bg-[linear-gradient(135deg,#06301a,#0b100b_60%,#13361d)] p-4">
                   <div className="flex items-start gap-3">
                     <div className="h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-[#15EA3E] bg-black">
-                      {avatar ? <img src={avatar} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-xl font-black text-[#15EA3E]">{displayName.slice(0, 1).toUpperCase()}</span>}
+                      {avatar ? <img loading="lazy" decoding="async" src={avatar} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-xl font-black text-[#15EA3E]">{displayName.slice(0, 1).toUpperCase()}</span>}
                     </div>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1 truncate text-base font-black">{displayName}{isVerified && <BadgeCheck size={14} className="shrink-0 text-[#15EA3E]" />}</p>
                       <p className="truncate text-[11px] font-semibold text-white/60">{profileRole}</p>
                       {profileLocation && <p className="mt-1 flex items-center gap-1 text-[10px] font-bold text-white/50"><MapPin size={11} />{profileLocation}</p>}
                     </div>
-                    <img src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=6&data=${encodeURIComponent(absoluteProfileURL)}`} alt="" className="h-14 w-14 rounded-lg bg-white p-0.5" />
+                    <img loading="lazy" decoding="async" src={`https://api.qrserver.com/v1/create-qr-code/?size=120x120&margin=6&data=${encodeURIComponent(absoluteProfileURL)}`} alt="" className="h-14 w-14 rounded-lg bg-white p-0.5" />
                   </div>
                   <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2">
                     <span className="text-[10px] font-black uppercase tracking-wider text-white/55">N° AfriZia : {afriziaNumber}</span>
-                    <img src={AFRIZIA_ICON_TRANSPARENT} alt="AfriZia" className="h-5 w-5 object-contain" />
+                    <img loading="lazy" decoding="async" src={AFRIZIA_ICON_TRANSPARENT} alt="AfriZia" className="h-5 w-5 object-contain" />
                   </div>
                 </div>
                 <div className="mt-4 grid grid-cols-2 gap-2">
@@ -952,7 +952,7 @@ export default function PublicProfileScreen() {
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {shopLinks.map((link) => (
                     <Link key={link.id} to={link.to} className="flex items-center gap-1.5 rounded-xl bg-[#15EA3E] px-3 py-2 text-[11px] font-black text-black">
-                      {link.image ? <img src={link.image} alt="" className="h-4 w-4 object-contain" /> : null}
+                      {link.image ? <img loading="lazy" decoding="async" src={link.image} alt="" className="h-4 w-4 object-contain" /> : null}
                       {link.label}
                     </Link>
                   ))}

@@ -73,7 +73,7 @@ const fallbackPromos: PromoOffer[] = [
   {
     id: 'promo-chat',
     title: 'Villages, vitrines et communautés',
-    module: 'AfriChat',
+    module: 'ZikChat',
     category: 'Social',
     image: '/africhat.jpeg',
     route: '/chat',
@@ -182,7 +182,7 @@ export default function PromotionsScreen() {
                 )}
               >
                 <div className={cn('relative overflow-hidden bg-[#071007]', index % 5 === 0 ? 'h-56' : 'h-36')}>
-                  <img src={offer.image} alt={offer.title} className="h-full w-full object-cover transition-transform duration-300 group-active:scale-105" />
+                  <img loading="lazy" decoding="async" src={offer.image} alt={offer.title} className="h-full w-full object-cover transition-transform duration-300 group-active:scale-105" />
                   <div className="absolute left-2 top-2 rounded-full bg-[#15EA3E] px-2 py-1 text-[8px] font-black uppercase tracking-wider text-black">
                     -{offer.discount}%
                   </div>
@@ -213,7 +213,7 @@ export default function PromotionsScreen() {
           <div className="mt-3 grid grid-cols-4 gap-2">
             {ecosystemModules.slice(0, 8).map((module) => (
               <Link key={module.id} to={module.route} className="flex flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-black/24 p-2">
-                <img src={module.logo} alt="" className="h-8 w-8 rounded-xl object-cover" />
+                <img loading="lazy" decoding="async" src={module.logo} alt="" className="h-8 w-8 rounded-xl object-cover" />
                 <span className="max-w-full truncate text-[8px] font-black text-white/50">{module.name}</span>
               </Link>
             ))}

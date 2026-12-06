@@ -187,7 +187,7 @@ export default function QuickActionOffersScreen() {
           <div className="scrollbar-hide flex gap-3 overflow-x-auto pb-1">
             {providers.slice(0, 8).map((provider) => (
               <Link key={provider.id} to={`/u/${provider.id}`} className="w-[136px] shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-                <img src={provider.avatar} alt={provider.name} className="h-14 w-14 rounded-2xl object-cover" />
+                <img loading="lazy" decoding="async" src={provider.avatar} alt={provider.name} className="h-14 w-14 rounded-2xl object-cover" />
                 <p className="mt-3 truncate text-xs font-black">{provider.name}</p>
                 <p className="mt-1 truncate text-[9px] font-bold text-[#15EA3E]">{provider.role}</p>
               </Link>
@@ -204,7 +204,7 @@ export default function QuickActionOffersScreen() {
           <div className="grid grid-cols-2 gap-3">
             {offers.map((offer) => (
               <Link key={offer.id} to={`/market/${offer.id}`} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
-                <img src={offer.coverURL || '/afrimarket.jpeg'} alt={offer.title} className="h-28 w-full object-cover" />
+                <img loading="lazy" decoding="async" src={offer.coverURL || '/afrimarket.jpeg'} alt={offer.title} className="h-28 w-full object-cover" />
                 <div className="p-3">
                   <p className="line-clamp-2 min-h-[32px] text-xs font-black">{offer.title}</p>
                   <p className="mt-2 text-[10px] font-black text-[#15EA3E]">{formatMarketPrice(offer.villagePrice || offer.price, offer.currency)}</p>

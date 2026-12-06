@@ -171,12 +171,12 @@ export default function WalletDashboard() {
   const activeActionLabel = actions.find((action) => action.action === activeAction)?.label;
 
   const balanceLabel = showBalance ? formatMoney(balance, currency) : '••••••';
-  const recipientPlaceholder = activeAction === 'transfer' ? 'uid:bénéficiaire AfriSpay' : 'Numéro Mobile Money';
+  const recipientPlaceholder = activeAction === 'transfer' ? 'uid:bénéficiaire ZikPay' : 'Numéro Mobile Money';
   const operationHelp = activeAction === 'deposit'
-    ? 'AfriSpay lance une demande Mobile Money via Wonyapay. Le solde est crédité après confirmation opérateur.'
+    ? 'ZikPay lance une demande Mobile Money via Wonyapay. Le solde est crédité après confirmation opérateur.'
     : activeAction === 'withdraw'
-      ? 'AfriSpay débite ton wallet puis Wonyapay confirme la sortie Mobile Money. Si l’opérateur refuse, le montant est remboursé.'
-      : 'Le transfert reste interne à AfriSpay et cible un wallet avec uid:bénéficiaire.';
+      ? 'ZikPay débite ton wallet puis Wonyapay confirme la sortie Mobile Money. Si l’opérateur refuse, le montant est remboursé.'
+      : 'Le transfert reste interne à ZikPay et cible un wallet avec uid:bénéficiaire.';
 
   React.useEffect(() => {
     setAmount('');
@@ -338,7 +338,7 @@ export default function WalletDashboard() {
     await persistAccountSecurity(nextSettings);
     setNewPin('');
     setShowBalance(true);
-    setSecurityStatus('PIN AfriSpay defini. Solde déverrouillé.');
+    setSecurityStatus('PIN ZikPay defini. Solde déverrouillé.');
   };
 
   const unlockWithPin = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -356,7 +356,7 @@ export default function WalletDashboard() {
 
   const enableBiometric = async () => {
     if (!user || !hasWalletPin) {
-      setSecurityStatus("Définis d'abord ton PIN AfriSpay.");
+      setSecurityStatus("Définis d'abord ton PIN ZikPay.");
       return;
     }
     if (!window.PublicKeyCredential || !navigator.credentials?.create) {
@@ -392,7 +392,7 @@ export default function WalletDashboard() {
         biometricEnabled: true,
         biometricCredentialId: credentialId
       });
-      setSecurityStatus('Biométrie activée pour AfriSpay.');
+      setSecurityStatus('Biométrie activée pour ZikPay.');
     } catch {
       setSecurityStatus('Activation biométrie annulée ou indisponible.');
     }
@@ -432,7 +432,7 @@ export default function WalletDashboard() {
             <AfriZiaIcon name="arrow" size={18} className="rotate-180" />
           </Link>
           <div className="text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">AfriSpay</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ZikPay</p>
             <h1 className="text-sm font-black">Approbation en attente</h1>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-amber-400/20 bg-amber-400/10 text-amber-200">
@@ -442,19 +442,19 @@ export default function WalletDashboard() {
 
         <section className="mt-8 overflow-hidden rounded-[2rem] border border-amber-400/20 bg-[#100d05] p-5">
           <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-[2rem] border border-amber-400/25 bg-black/35 text-amber-200">
-            <img src="/afrispay.jpeg" alt="" className="absolute inset-4 rounded-2xl object-cover opacity-35" />
+            <img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="" className="absolute inset-4 rounded-2xl object-cover opacity-35" />
             <AfriZiaIcon name="clock" size={34} className="relative z-10" />
           </div>
           <h2 className="mt-6 text-center text-2xl font-black leading-tight">Demande envoyée</h2>
           <p className="mt-3 text-center text-sm font-semibold leading-relaxed text-white/55">
-            Ton dossier AfriZia ID est en cours d'analyse. Dès que la vérification est approuvée, AfriSpay ouvrira directement ton wallet.
+            Ton dossier AfriZia ID est en cours d'analyse. Dès que la vérification est approuvée, ZikPay ouvrira directement ton wallet.
           </p>
 
           <div className="mt-5 grid gap-2">
             {[
               'Documents reçus',
               'Controle identité en cours',
-              'Activation AfriSpay après approbation'
+              'Activation ZikPay après approbation'
             ].map((item, index) => (
               <div key={item} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                 <div className={cn(
@@ -488,7 +488,7 @@ export default function WalletDashboard() {
             <AfriZiaIcon name="arrow" size={18} className="rotate-180" />
           </Link>
           <div className="text-center">
-            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">AfriSpay</p>
+            <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ZikPay</p>
             <h1 className="text-sm font-black">Acces restreint</h1>
           </div>
           <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#15EA3E]/20 bg-[#15EA3E]/10 text-[#15EA3E]">
@@ -498,21 +498,21 @@ export default function WalletDashboard() {
 
         <section className="mt-8 overflow-hidden rounded-[2rem] border border-[#15EA3E]/20 bg-[#071007] p-5">
           <div className="relative mx-auto flex h-24 w-24 items-center justify-center rounded-[2rem] border border-[#15EA3E]/25 bg-black/35 text-[#15EA3E]">
-            <img src="/afrispay.jpeg" alt="" className="absolute inset-4 rounded-2xl object-cover opacity-45" />
+            <img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="" className="absolute inset-4 rounded-2xl object-cover opacity-45" />
             <AfriZiaIcon name="shield" size={32} className="relative z-10" />
           </div>
           <h2 className="mt-6 text-center text-2xl font-black leading-tight">{isRejected ? 'Vérification à reprendre' : 'Vérification requise'}</h2>
           <p className="mt-3 text-center text-sm font-semibold leading-relaxed text-white/52">
             {isRejected
               ? 'Ton dernier dossier n’a pas été validé. Corrige les informations demandées puis renvoie la vérification.'
-              : 'Pour acceder à notre solution de paiement AfriSpay, ton identité doit être vérifiée. Complète ton ID/KYC pour activer dépôt, retrait, transfert, QR et paiements.'}
+              : 'Pour acceder à notre solution de paiement ZikPay, ton identité doit être vérifiée. Complète ton ID/KYC pour activer dépôt, retrait, transfert, QR et paiements.'}
           </p>
 
           <div className="mt-5 grid gap-2">
             {[
               'Protection des transactions',
               'Conformité paiement',
-              'Acces wallet et carte AfriSpay'
+              'Acces wallet et carte ZikPay'
             ].map((item) => (
               <div key={item} className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                 <AfriZiaIcon name="check" size={15} className="text-[#15EA3E]" />
@@ -537,7 +537,7 @@ export default function WalletDashboard() {
     if (!activeAction || activeAction === 'scan' || activeAction === 'collect') return;
 
     if (!user) {
-      setOperationStatus('Connecte-toi pour utiliser AfriSpay.');
+      setOperationStatus('Connecte-toi pour utiliser ZikPay.');
       return;
     }
 
@@ -564,10 +564,10 @@ export default function WalletDashboard() {
             ? 'Opération refusée par l’opérateur. Montant remboursé.'
             : result.status === 'failed'
               ? 'Opération refusée par l’opérateur.'
-              : 'Opération AfriSpay confirmée.'
+              : 'Opération ZikPay confirmée.'
       );
     } catch (operationError) {
-      setOperationStatus(operationError instanceof Error ? operationError.message : 'Operation AfriSpay impossible.');
+      setOperationStatus(operationError instanceof Error ? operationError.message : 'Operation ZikPay impossible.');
     } finally {
       setOperationBusy(false);
     }
@@ -593,7 +593,7 @@ export default function WalletDashboard() {
           })
         : await createAfriSpayPaymentLink({
             user,
-            ownerName: profile?.displayName || user.displayName || 'AfriSpay',
+            ownerName: profile?.displayName || user.displayName || 'ZikPay',
             ownerPhotoURL: profile?.photoURL || user.photoURL || '',
             title: linkTitle,
             description: linkDescription,
@@ -652,10 +652,10 @@ export default function WalletDashboard() {
     try {
       const result = await shareLink({
         url: getAfriSpayPaymentLinkURL(paymentLink.id),
-        title: `Paiement AfriSpay · ${paymentLink.title}`,
+        title: `Paiement ZikPay · ${paymentLink.title}`,
         text: paymentLink.amountMode === 'fixed'
           ? `Règle ${formatMoney(Number(paymentLink.amount || 0), paymentLink.currency)} de façon sécurisée.`
-          : 'Utilise ce lien AfriSpay pour régler ce paiement.'
+          : 'Utilise ce lien ZikPay pour régler ce paiement.'
       });
       setLinkStatus(result === 'shared' ? 'Lien partagé.' : 'Lien copié.');
     } catch (error) {
@@ -712,7 +712,7 @@ export default function WalletDashboard() {
                   setShowBalance(false);
                   return;
                 }
-                setSecurityStatus(hasWalletPin ? 'Entre ton PIN ou utilise la biométrie pour afficher le solde.' : 'Définis un PIN AfriSpay pour afficher le solde.');
+                setSecurityStatus(hasWalletPin ? 'Entre ton PIN ou utilise la biométrie pour afficher le solde.' : 'Définis un PIN ZikPay pour afficher le solde.');
               }}
               className="text-gray-500 hover:text-[#15EA3E] transition-colors"
             >
@@ -726,7 +726,7 @@ export default function WalletDashboard() {
       </header>
 
       {/* afrisPay payment card */}
-      <div className="relative mx-auto w-[342px] max-w-full aspect-[1.586] shrink-0 rounded-2xl p-4 flex flex-col justify-between overflow-hidden border border-gray-800"
+      <div className="af-light-on-dark relative mx-auto w-[342px] max-w-full aspect-[1.586] shrink-0 rounded-2xl p-4 flex flex-col justify-between overflow-hidden border border-gray-800"
            style={{
              background: 'linear-gradient(135deg, #0A0A0A 0%, #000000 100%)',
              boxShadow: '0 10px 40px rgba(21, 234, 62, 0.10)'
@@ -743,7 +743,7 @@ export default function WalletDashboard() {
         <div className="relative z-10 flex justify-between items-start">
            <div className="flex flex-col">
                <div className="flex items-center gap-2">
-                 <img src="/afrispay.jpeg" alt="afrisPay" className="h-8 w-8 rounded-lg object-cover border border-[#15EA3E]/20" />
+                 <img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="afrisPay" className="h-8 w-8 rounded-lg object-cover border border-[#15EA3E]/20" />
                  <span className="text-gray-400 font-bold tracking-widest text-[11px]">afrisPay</span>
                </div>
            </div>
@@ -788,8 +788,8 @@ export default function WalletDashboard() {
               <p className="text-sm font-black text-white">Solde protégé</p>
               <p className="mt-1 text-[11px] font-semibold leading-relaxed text-white/45">
                 {hasWalletPin
-                  ? 'Entre ton PIN AfriSpay ou utilise la biométrie pour afficher ton solde.'
-                  : 'Définis un PIN AfriSpay. Il sera demande avant chaque affichage du solde.'}
+                  ? 'Entre ton PIN ZikPay ou utilise la biométrie pour afficher ton solde.'
+                  : 'Définis un PIN ZikPay. Il sera demande avant chaque affichage du solde.'}
               </p>
             </div>
           </div>
@@ -801,7 +801,7 @@ export default function WalletDashboard() {
                 onChange={(event) => setPinInput(event.target.value.replace(/[^\d]/g, '').slice(0, 8))}
                 inputMode="numeric"
                 type="password"
-                placeholder="PIN AfriSpay"
+                placeholder="PIN ZikPay"
                 className="h-12 rounded-2xl border border-white/10 bg-black px-4 text-sm font-semibold text-white outline-none focus:border-[#15EA3E]/50"
               />
               <div className="grid grid-cols-2 gap-2">
@@ -818,19 +818,9 @@ export default function WalletDashboard() {
               </div>
             </form>
           ) : (
-            <form onSubmit={defineWalletPin} className="mt-4 grid gap-2">
-              <input
-                value={newPin}
-                onChange={(event) => setNewPin(event.target.value.replace(/[^\d]/g, '').slice(0, 8))}
-                inputMode="numeric"
-                type="password"
-                placeholder="Nouveau PIN AfriSpay"
-                className="h-12 rounded-2xl border border-white/10 bg-black px-4 text-sm font-semibold text-white outline-none focus:border-[#15EA3E]/50"
-              />
-              <button type="submit" className="h-11 rounded-2xl bg-[#15EA3E] text-[10px] font-black uppercase tracking-wider text-black">
-                Définir le PIN
-              </button>
-            </form>
+            <Link to="/wallet/securiser" className="mt-4 flex h-11 w-full items-center justify-center rounded-2xl bg-[#15EA3E] text-[10px] font-black uppercase tracking-wider text-black">
+              Sécuriser mon solde
+            </Link>
           )}
 
           {securityStatus && (
@@ -879,7 +869,7 @@ export default function WalletDashboard() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Encaisser</p>
-              <h2 className="mt-1 text-lg font-black text-white">{editingPaymentLink ? 'Modifier le lien' : 'Lien de paiement AfriSpay'}</h2>
+              <h2 className="mt-1 text-lg font-black text-white">{editingPaymentLink ? 'Modifier le lien' : 'Lien de paiement ZikPay'}</h2>
               <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">Toute personne peut payer par Mobile Money, même sans compte AfriZia.</p>
             </div>
             <button type="button" onClick={() => { resetPaymentLinkEditor(); setSearchParams({}); }} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-800 text-gray-500"><AfriZiaIcon name="close" size={16} /></button>
@@ -928,7 +918,7 @@ export default function WalletDashboard() {
             {editingPaymentLink && <button type="button" onClick={resetPaymentLinkEditor} className="mt-2 w-full py-2 text-[10px] font-black uppercase tracking-wider text-white/48">Annuler la modification</button>}
           </> : <>
             <div className="mt-4 rounded-2xl border border-[#15EA3E]/20 bg-[#15EA3E]/8 p-3">
-              <div className="flex items-center gap-3"><img src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data=${encodeURIComponent(getAfriSpayPaymentLinkURL(paymentLink.id))}`} alt="QR code du lien de paiement" className="h-20 w-20 rounded-xl bg-white p-1" /><div className="min-w-0 flex-1"><p className="text-xs font-black text-white">{paymentLink.title}</p><p className="mt-1 break-all text-[10px] font-semibold leading-relaxed text-white/46">{getAfriSpayPaymentLinkURL(paymentLink.id)}</p><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">{paymentLink.reference}</p></div></div>
+              <div className="flex items-center gap-3"><img loading="lazy" decoding="async" src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&margin=8&data=${encodeURIComponent(getAfriSpayPaymentLinkURL(paymentLink.id))}`} alt="QR code du lien de paiement" className="h-20 w-20 rounded-xl bg-white p-1" /><div className="min-w-0 flex-1"><p className="text-xs font-black text-white">{paymentLink.title}</p><p className="mt-1 break-all text-[10px] font-semibold leading-relaxed text-white/46">{getAfriSpayPaymentLinkURL(paymentLink.id)}</p><p className="mt-2 text-[9px] font-black uppercase tracking-wider text-[#15EA3E]">{paymentLink.reference}</p></div></div>
               <div className="mt-3 grid grid-cols-3 gap-2"><button type="button" onClick={() => void sharePaymentLink()} className="rounded-xl bg-[#15EA3E] py-3 text-[9px] font-black uppercase tracking-wider text-black">Partager</button><button type="button" onClick={() => void copyPaymentLink()} className="rounded-xl border border-white/12 bg-white/[0.05] py-3 text-[9px] font-black uppercase tracking-wider text-white/72">Copier</button><button type="button" onClick={() => void downloadPaymentLinkQr()} className="rounded-xl border border-white/12 bg-white/[0.05] py-3 text-[9px] font-black uppercase tracking-wider text-white/72">QR PNG</button></div>
             </div>
             {linkStatus && <p className="mt-3 rounded-xl border border-[#15EA3E]/25 bg-[#15EA3E]/10 px-3 py-2 text-[11px] font-bold leading-relaxed text-[#15EA3E]">{linkStatus}</p>}
@@ -982,7 +972,7 @@ export default function WalletDashboard() {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Operation</p>
-              <h2 className="mt-1 text-lg font-black text-white">{activeActionLabel} AfriSpay</h2>
+              <h2 className="mt-1 text-lg font-black text-white">{activeActionLabel} ZikPay</h2>
               <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
                 {operationHelp}
               </p>
@@ -1058,7 +1048,7 @@ export default function WalletDashboard() {
                 </div>
                 <p className="mt-3 text-xs font-black text-white">Aucune transaction</p>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-gray-500">
-                  Tes vraies opérations AfriSpay apparaîtront ici.
+                  Tes vraies opérations ZikPay apparaîtront ici.
                 </p>
               </div>
             )}
@@ -1099,7 +1089,7 @@ export default function WalletDashboard() {
           </div>
           <h2 className="mt-5 text-xl font-black">Capture bloquée</h2>
           <p className="mt-2 text-sm font-semibold leading-relaxed text-white/45">
-            Les données AfriSpay sont masquées pour protégér ton solde et tes transactions.
+            Les données ZikPay sont masquées pour protégér ton solde et tes transactions.
           </p>
         </div>
       )}

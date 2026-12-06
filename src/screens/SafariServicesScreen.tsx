@@ -245,7 +245,7 @@ export default function SafariServicesScreen() {
       <section className="relative mt-6 overflow-hidden rounded-[1.7rem] border border-[#15EA3E]/20 bg-[#0A0F0A] p-5">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_18%,rgba(21,234,62,0.18),transparent_34%)]" />
         <div className="relative z-10 flex items-center gap-4">
-          <img src="/safari.jpeg" alt="Safari" className="h-20 w-20 rounded-[1.5rem] object-cover" />
+          <img loading="lazy" decoding="async" src="/safari.jpeg" alt="Safari" className="h-20 w-20 rounded-[1.5rem] object-cover" />
           <div className="min-w-0">
             <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">Transport, livraison, immobilier</p>
             <h2 className="mt-2 text-2xl font-black leading-tight">Le terrain connecté au commerce.</h2>

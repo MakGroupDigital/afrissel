@@ -477,3 +477,16 @@ export const uploadMediaBatchToCloudinary = (files: File[], ownerId: string, opt
 export const uploadDigitalAssetBatchToCloudinary = (files: File[], ownerId: string, options?: UploadBatchOptions) => (
   uploadBatch(files, (file, onFraction) => uploadDigitalAssetToCloudinary(file, ownerId, onFraction), options)
 );
+
+/**
+ * Image de couverture légère d'une vidéo Cloudinary (première image, 540 px, qualité auto).
+ * Sert à afficher les vidéos hors écran sans créer de lecteur vidéo. Renvoie '' si l'URL n'est pas Cloudinary.
+ */
+export const getVideoPosterURL = (url?: string | null) => {
+  const value = String(url || '');
+  if (!/res\.cloudinary\.com\/[^/]+\/video\/upload\//.test(value)) return '';
+  const withFrame = value.replace('/video/upload/', '/video/upload/so_0,w_540,q_auto/');
+  return /\.[a-z0-9]{2,4}(\?.*)?$/i.test(withFrame)
+    ? withFrame.replace(/\.[a-z0-9]{2,4}(\?.*)?$/i, '.jpg')
+    : `${withFrame}.jpg`;
+};

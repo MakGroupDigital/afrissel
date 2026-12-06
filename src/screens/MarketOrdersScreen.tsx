@@ -207,7 +207,7 @@ export default function MarketOrdersScreen() {
           return (
           <article key={order.id} className="rounded-[1.3rem] border border-white/10 bg-white/[0.04] p-3">
             <div className="flex gap-3">
-              <img src={order.productImage || '/afrimarket.jpeg'} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={order.productImage || '/afrimarket.jpeg'} alt="" className="h-16 w-16 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black">{order.productName}</p>
                 <p className="mt-1 text-[10px] font-bold text-white/42">

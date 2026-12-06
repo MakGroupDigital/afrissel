@@ -88,7 +88,7 @@ export default function OrderVerificationScreen() {
       <header className="rounded-[1.7rem] border border-[#15EA3E]/24 bg-[#071007] p-4">
         <div className="flex items-center gap-3">
           <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-black/30 p-2">
-            <img src={AFRIZIA_MAIN_LOGO} alt="" className="h-full w-full object-contain" />
+            <img loading="lazy" decoding="async" src={AFRIZIA_MAIN_LOGO} alt="" className="h-full w-full object-contain" />
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">{isPaymentPending ? 'Paiement sécurisé' : 'Document vérifié'}</p>
@@ -101,7 +101,7 @@ export default function OrderVerificationScreen() {
       </header>
 
       <section className="mt-4 overflow-hidden rounded-[1.5rem] border border-white/10 bg-white/[0.04]">
-        <img src={order.productImage || '/afrimarket.jpeg'} alt="" className="h-56 w-full object-cover" />
+        <img loading="lazy" decoding="async" src={order.productImage || '/afrimarket.jpeg'} alt="" className="h-56 w-full object-cover" />
         <div className="p-4">
           <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#15EA3E]">{order.productCategory || 'Market'}</p>
           <h2 className="mt-2 text-xl font-black leading-tight">{order.productName}</h2>
@@ -131,7 +131,7 @@ export default function OrderVerificationScreen() {
           {isPaymentPending
             ? 'La demande Mobile Money a été envoyée. Valide-la sur ton téléphone: la commande sera confirmée automatiquement.'
             : isReceipt
-            ? 'Le paiement a été confirmé dans AfriSpay. La commande peut être suivie jusqu’à la livraison.'
+            ? 'Le paiement a été confirmé dans ZikPay. La commande peut être suivie jusqu’à la livraison.'
             : 'Cette facture attend un paiement à la livraison. Le paiement devra être confirmé avant clôture.'}
         </p>
       </section>

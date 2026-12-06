@@ -590,7 +590,7 @@ export default function AccountSetupScreen() {
             <div className="flex items-start gap-3">
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black">
                 {mediaPreview ? (
-                  <img src={mediaPreview} alt="" className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={mediaPreview} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center text-[#15EA3E]">
                     <AfriZiaIcon name={isOrganization ? 'market' : 'profile'} size={25} />

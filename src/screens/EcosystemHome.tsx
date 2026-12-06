@@ -3,6 +3,16 @@ import type { FormEvent, UIEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { get, onValue, ref, remove, set } from 'firebase/database';
 import {
+  ArrowDownToLine,
+  ArrowUpFromLine,
+  Banknote,
+  Eye,
+  EyeOff,
+  Nfc,
+  ScanLine,
+  Search,
+  Send,
+  Utensils,
   Bell,
   Bot,
   BriefcaseBusiness,
@@ -33,6 +43,7 @@ import { realtimeDb } from '../lib/firebase';
 import { AFRIZIA_ICON_TRANSPARENT, AFRIZIA_MAIN_LOGO, AFRIZIA_NAME_LOGO, WEZANDOFY_LOGO } from '../lib/branding';
 import { showComingSoon, useNotificationCenter } from '../store/useNotificationCenter';
 import { cn } from '../lib/utils';
+import { getVideoPosterURL } from '../lib/cloudinary';
 import { executeWalletOperation, WalletOperationType } from '../domains/payment';
 
 type QuickAction = {
@@ -90,6 +101,9 @@ type HomeModule = {
   comingSoon?: string;
 };
 
+// Modules mis en avant en grandes cartes (maquette) : retirés de la grille d'icônes.
+const FEATURED_HOME_MODULES = new Set(['ZikFood', 'WeZandofy', 'ZikAfya', 'Urgences']);
+
 // Disposition des modules de la page d'accueil (dessin client : 5 colonnes, « Voir + » en dernier).
 const homeModules: HomeModule[] = [
   { label: 'ZikFood', route: '/offers/restauration', icon: UtensilsCrossed },
@@ -109,6 +123,8 @@ const homeModules: HomeModule[] = [
   { label: 'Voir +', route: '/apps', icon: Plus }
 ];
 
+const gridModules = homeModules.filter((module) => !FEATURED_HOME_MODULES.has(module.label));
+
 const mySpaceLinks = [
   { label: 'Mes factures', route: '/market/orders?view=invoices', icon: FileText },
   { label: 'Mes commandes', route: '/market/orders', icon: ShoppingBag },
@@ -121,9 +137,9 @@ type DiscoveryTab = 'requests' | 'nearby' | 'trending';
 const fallbackPromos = [
   { title: 'Mode locale', label: 'Market', image: '/afrimarket.jpeg', route: '/market' },
   { title: 'Vidéos marchandes', label: 'ABC', image: '/biashara.jpeg', route: '/feed' },
-  { title: 'Paiement rapide', label: 'AfriSpay', image: '/afrispay.jpeg', route: '/wallet' },
+  { title: 'Paiement rapide', label: 'ZikPay', image: '/afrispay.jpeg', route: '/wallet' },
   { title: 'Mobilite et immobilier', label: 'Safari', image: '/safari.jpeg', route: '/ecosystem' },
-  { title: 'Conversation vendeur', label: 'AfriChat', image: '/africhat.jpeg', route: '/chat' }
+  { title: 'Conversation vendeur', label: 'ZikChat', image: '/africhat.jpeg', route: '/chat' }
 ];
 
 const fallbackAbc = [
@@ -145,7 +161,7 @@ const fallbackAbc = [
   },
   {
     id: 'wallet-pay',
-    title: 'Payer avec AfriSpay',
+    title: 'Payer avec ZikPay',
     description: 'Dépôt, retrait, transfert et QR.',
     coverURL: '/afrispay.jpeg',
     format: 'article' as const,
@@ -224,7 +240,7 @@ const getActionErrorMessage = (error: unknown, fallback: string) => {
 
 function QuickActionArtwork({ visual }: { visual: QuickAction['visual'] }) {
   if (visual === 'zandofy') {
-    return <img src="/zandofyiconeapp.png" alt="" className="h-full w-full scale-[1.35] object-cover" />;
+    return <img loading="lazy" decoding="async" src="/zandofyiconeapp.png" alt="" className="h-full w-full scale-[1.35] object-cover" />;
   }
 
   const Icon = visual === 'restaurant'
@@ -337,6 +353,7 @@ export default function EcosystemHome() {
   const [activeFreelanceIndex, setActiveFreelanceIndex] = useState(0);
   const [isLightMode, setIsLightMode] = useState(isLightThemePreferred);
   const [searchQuery, setSearchQuery] = useState('');
+  const [homeSearchOpen, setHomeSearchOpen] = useState(false);
   const [isHomeChromeVisible, setIsHomeChromeVisible] = useState(true);
   const [liveKycStatus, setLiveKycStatus] = useState<KycStatus>('none');
   const [latestRequestKycStatus, setLatestRequestKycStatus] = useState<KycStatus>('none');
@@ -387,6 +404,14 @@ export default function EcosystemHome() {
   }, [discoveryTab, marketProducts, profile?.city]);
   const { wallet, balance, currency, accountLabel, loading: walletLoading } = useAfriSpayWallet();
   const firstName = (profile?.displayName || user?.displayName || 'Utilisateur').split(' ')[0];
+  const userInitials = (profile?.displayName || user?.displayName || 'AfriZia')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'AZ';
+  const promoCount = homeCounters.find((counter) => counter.label === 'Promo')?.value || 0;
+  const villageCount = homeCounters.find((counter) => counter.label === 'Villages d’achat')?.value || 0;
   const timeGreeting = getTimeGreeting();
   const walletLabel = user
     ? walletLoading
@@ -688,7 +713,11 @@ export default function EcosystemHome() {
       setWalletSecurityStatus('');
       return;
     }
-    setWalletSecurityStatus(hasWalletPin ? 'Entre ton PIN ou utilise la biométrie.' : 'Définis ton PIN dans AfriSpay pour afficher le solde ici.');
+    if (!hasWalletPin) {
+      navigate('/wallet/securiser');
+      return;
+    }
+    setWalletSecurityStatus('Entre ton PIN ou utilise la biométrie.');
   };
 
   const resetHomeWalletSheet = () => {
@@ -775,7 +804,7 @@ export default function EcosystemHome() {
       );
       window.setTimeout(resetHomeWalletSheet, result.status === 'pending_operator' ? 1800 : 1400);
     } catch (operationError) {
-      setHomeWalletStatus(operationError instanceof Error ? operationError.message : 'Opération AfriSpay impossible.');
+      setHomeWalletStatus(operationError instanceof Error ? operationError.message : 'Opération ZikPay impossible.');
     } finally {
       setHomeWalletBusy(false);
     }
@@ -784,7 +813,7 @@ export default function EcosystemHome() {
   const unlockWalletWithPin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!walletSecuritySettings.pinHash) {
-      setWalletSecurityStatus('PIN AfriSpay non configuré.');
+      setWalletSecurityStatus('PIN ZikPay non configuré.');
       return;
     }
     const pinHash = await hashPin(walletPinInput);
@@ -831,43 +860,39 @@ export default function EcosystemHome() {
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-7 pt-2 scrollbar-hide"
         style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
       >
-      <div data-home-chrome className={`relative z-40 shrink-0 transition-[max-height,opacity,transform] duration-300 ease-out ${
-        isHomeChromeVisible
-          ? 'max-h-[640px] translate-y-0 overflow-visible pb-1 pt-2 opacity-100'
-          : 'pointer-events-none max-h-0 -translate-y-3 overflow-hidden opacity-0'
-      }`}>
-      <header className="ecosystem-home-header shrink-0 px-4">
-        <div className="flex items-center justify-between">
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5 whitespace-nowrap">
-              <img src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-9 w-9 shrink-0 object-contain" />
-              <img src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="ecosystem-name-logo h-[22px] w-auto shrink-0 object-contain" />
-            </div>
-            <h1 className="mt-0.5 truncate pl-1 text-[10px] font-bold text-white/60">{timeGreeting} {firstName}</h1>
-          </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Link to="/notifications" className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-[#15EA3E]" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : 'Notifications'}>
-              <Bell size={18} />
-              {unreadNotifications > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-black text-white">
-                  {unreadNotifications > 9 ? '9+' : unreadNotifications}
-                </span>
-              )}
-            </Link>
-            <Link to="/profile" className="flex shrink-0 flex-col items-center gap-0.5 text-[#15EA3E]" aria-label="Mon profil">
-              <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border border-[#15EA3E]/40 bg-white/[0.04]">
-                {profile?.photoURL ? <img src={profile.photoURL} alt="" className="h-full w-full object-cover" /> : <AfriZiaIcon name="profile" size={19} />}
-              </span>
-            </Link>
-          </div>
-        </div>
+      <div className="relative z-40 shrink-0 pb-1 pt-2">
+      <header className="eco-header flex items-center gap-2 px-4">
+        <Link to="/ecosystem" className="flex min-w-0 flex-1 items-center gap-1.5" aria-label="AfriZia">
+          <img decoding="async" src={AFRIZIA_ICON_TRANSPARENT} alt="" className="h-10 w-10 shrink-0 object-contain" />
+          <img decoding="async" src={AFRIZIA_NAME_LOGO} alt="AfriZia" className="ecosystem-name-logo h-[26px] w-auto shrink-0 object-contain" />
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            setHomeSearchOpen((current) => !current);
+            if (homeSearchOpen) setSearchQuery('');
+          }}
+          className={cn('eco-round-btn', homeSearchOpen && 'is-on')}
+          aria-label="Rechercher"
+        >
+          <Search size={19} strokeWidth={2.2} />
+        </button>
+        <Link to="/notifications" className="eco-round-btn relative" aria-label={unreadNotifications ? `Notifications, ${unreadNotifications} non lues` : 'Notifications'}>
+          <Bell size={19} strokeWidth={2.2} />
+          {unreadNotifications > 0 && <span className="eco-notif-badge">{unreadNotifications > 9 ? '9+' : unreadNotifications}</span>}
+        </Link>
+        <Link to="/profile" className="eco-avatar" aria-label="Mon profil">
+          {profile?.photoURL ? <img decoding="async" src={profile.photoURL} alt="" /> : userInitials}
+        </Link>
       </header>
 
-      <section className="mt-2 shrink-0 px-4">
+      {homeSearchOpen && (
+      <section className="mt-3 shrink-0 px-4">
         <form onSubmit={submitUniversalSearch} className="relative">
           <label className="ecosystem-search-bar flex h-11 items-center gap-3 rounded-[1.15rem] border border-white/10 bg-white/[0.05] px-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.18)]">
             <AfriZiaIcon name="search" size={17} className="shrink-0 text-[#15EA3E]" />
             <input
+              autoFocus
               value={searchQuery}
               onChange={(event) => setSearchQuery(event.target.value)}
               placeholder="Chercher produits, emploi, médecins..."
@@ -895,7 +920,7 @@ export default function EcosystemHome() {
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.05] text-[#15EA3E]">
                     {item.image ? (
-                      <img src={item.image} alt="" className="h-full w-full object-cover" />
+                      <img loading="lazy" decoding="async" src={item.image} alt="" className="h-full w-full object-cover" />
                     ) : (
                       <AfriZiaIcon name="search" size={15} />
                     )}
@@ -911,115 +936,90 @@ export default function EcosystemHome() {
           )}
         </form>
       </section>
+      )}
 
-      <section className="mt-2 shrink-0 px-4">
-        <div
-          className={cn(
-            'ecosystem-wallet-card relative mx-auto flex w-[342px] max-w-full aspect-[1.586] shrink-0 flex-col overflow-hidden rounded-2xl border p-3 shadow-[0_12px_28px_rgba(0,0,0,0.24)]',
-            isAfriSpayActive ? 'border-gray-800 bg-black' : 'border-amber-300/24 bg-[#100E07]'
-          )}
-          style={{
-            background: isAfriSpayActive
-              ? 'linear-gradient(135deg, #0A0A0A 0%, #000000 100%)'
-              : 'linear-gradient(135deg, #121007 0%, #050705 100%)'
-          }}
-        >
-          <div className="absolute -right-16 -top-20 opacity-5 pointer-events-none">
-            <InvertedAfricaLogo className="h-52 w-52 text-white" />
+      <section className="mt-5 px-4">
+        <h1 className="eco-greeting">{timeGreeting}, {firstName}.</h1>
+        <p className="eco-greeting-sub mt-1">Que voulez-vous faire ?</p>
+      </section>
+
+      <section className="mt-4 px-4">
+        <div className="grid grid-cols-[1.62fr_1fr] gap-2.5">
+          <div
+            role="link"
+            tabIndex={0}
+            onClick={() => navigate(user ? '/wallet' : '/login', !user ? { state: { next: '/wallet' } } : undefined)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') navigate(user ? '/wallet' : '/login', !user ? { state: { next: '/wallet' } } : undefined);
+            }}
+            className={cn('eco-pay-card row-span-2', !isAfriSpayActive && 'is-inactive')}
+          >
+            <span className="eco-pay-rings" aria-hidden="true" />
+            <span className="relative z-10 flex items-start gap-1.5">
+              <span className="eco-pay-logo">a$</span>
+              <span className="min-w-0 flex-1">
+                <span className="eco-pay-name">afrisPay</span>
+                <span className="eco-pay-state"><span className="eco-pay-dot" />{isAfriSpayActive ? 'Activé' : 'Non activé'}</span>
+              </span>
+              <Nfc size={14} className="eco-pay-nfc mt-1 shrink-0" />
+              <span className="eco-pay-chip" aria-hidden="true" />
+            </span>
+            <span className="eco-pay-label relative z-10 mt-3 block">{isAfriSpayActive ? 'Solde afrisPay' : 'ID/KYC requis'}</span>
+            <span className="relative z-10 mt-1 flex items-center gap-2">
+              <span className="eco-pay-balance truncate">{isAfriSpayActive && showWalletBalance ? walletLabel : '••••••'}</span>
+              {!(isAfriSpayActive && showWalletBalance) && <span className="eco-pay-currency">{currency || 'FC'}</span>}
+              {isAfriSpayActive && (
+                <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    requestWalletUnlock();
+                  }}
+                  className="eco-pay-eye"
+                  aria-label={showWalletBalance ? 'Masquer le solde' : 'Afficher le solde'}
+                >
+                  {showWalletBalance ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              )}
+            </span>
+            <span className="relative z-10 mt-auto flex items-end justify-between gap-2 pt-2">
+              <span className="eco-pay-number">•••• {(accountLabel || '').replace(/\D/g, '').slice(-4) || '0000'}</span>
+              <span className="flex flex-col items-end leading-none">
+                <span className="eco-pay-spay">SPAY.</span>
+                <span className="eco-pay-virtual">Virtual</span>
+              </span>
+            </span>
           </div>
-          <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-white/5 to-transparent opacity-50 pointer-events-none" />
-
-          <div className="relative z-10 flex items-start justify-between gap-3">
-            <Link
-              to={user ? '/wallet' : '/login'}
-              state={!user ? { next: '/wallet' } : undefined}
-              className="min-w-0 flex-1"
-            >
-              <div className="flex items-center gap-2">
-                <img src="/afrispay.jpeg" alt="afrisPay" className="h-8 w-8 rounded-lg border border-[#15EA3E]/20 object-cover" />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold tracking-widest text-gray-400">afrisPay</p>
-                  <p className={cn(
-                    'mt-0.5 w-max rounded-full px-2 py-0.5 text-[8px] font-black uppercase tracking-wider',
-                    isAfriSpayActive ? 'bg-[#15EA3E]/12 text-[#15EA3E]' : 'bg-amber-300/14 text-amber-200'
-                  )}>
-                    {isAfriSpayActive ? 'Activé' : 'Non activé'}
-                  </p>
-                </div>
-              </div>
-            </Link>
-
-            <div className="flex items-start gap-2">
-              <AfriZiaIcon name="signal" size={20} className="mt-1 text-white/55" />
-              <div className="relative flex h-8 w-11 flex-col items-center justify-center gap-[2px] overflow-hidden rounded border border-gray-700/50 bg-gray-900/80">
-                <div className="absolute inset-0 bg-gradient-to-br from-[#15EA3E]/10 to-transparent" />
-                <div className="h-[1px] w-full bg-gray-700/50" />
-                <div className="h-[1px] w-full bg-gray-700/50" />
-                <div className="h-[1px] w-full bg-gray-700/50" />
-                <div className="absolute left-1/2 h-full w-[1px] -translate-x-1/2 bg-gray-700/50" />
-              </div>
-            </div>
-          </div>
-
-          <div className="relative z-10 mt-2.5 flex items-end justify-between gap-3">
-            <div className="min-w-0">
-              <p className="mb-1 truncate font-mono text-[9px] tracking-[0.2em] text-gray-400 opacity-80">
-                {isAfriSpayActive ? accountLabel || 'Compte AfriSpay' : 'ID/KYC requis'}
-              </p>
-              <div className="flex min-w-0 items-center gap-2">
-                <p className={cn(
-                  'truncate font-mono text-xl font-black tracking-tight',
-                  isAfriSpayActive ? 'text-white' : 'text-white/45'
-                )}>
-                  {isAfriSpayActive ? protectedWalletLabel : '••••••'}
-                </p>
-                {isAfriSpayActive && (
-                  <button
-                    type="button"
-                    onClick={requestWalletUnlock}
-                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.055] text-[#15EA3E]"
-                    aria-label={showWalletBalance ? 'Masquer le solde' : 'Afficher le solde'}
-                  >
-                    <AfriZiaIcon name={showWalletBalance ? 'eyeOff' : 'eye'} size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-col items-end">
-              <span className="text-lg font-black italic leading-none tracking-tighter text-[#15EA3E]">SPAY.</span>
-              <span className="text-[8px] font-bold uppercase tracking-widest text-gray-500">Virtual</span>
-            </div>
-          </div>
-
-          <div className="relative z-10 mt-auto flex items-center justify-between gap-1.5">
-            {afriSpayHomeActions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                onClick={() => openHomeWalletAction(action)}
-                className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border py-1 active:scale-95',
-                  isAfriSpayActive
-                    ? 'border-white/10 bg-white/[0.055] text-[#15EA3E]'
-                    : 'border-amber-300/14 bg-amber-300/[0.055] text-amber-200'
-                )}
-                aria-label={action.label}
-              >
-                <AfriZiaIcon name={action.icon} size={12} />
-                <span className="max-w-full truncate text-[7px] font-black leading-none">{action.label}</span>
-              </button>
-            ))}
-          </div>
+          <button type="button" onClick={() => openHomeWalletAction(afriSpayHomeActions[2])} className="eco-tile is-green">
+            <Send size={19} strokeWidth={2.2} />
+            <span>Envoyer</span>
+          </button>
+          <button type="button" onClick={() => openHomeWalletAction(afriSpayHomeActions[3])} className="eco-tile is-dark">
+            <ScanLine size={19} strokeWidth={2.2} />
+            <span>Scanner</span>
+          </button>
+        </div>
+        <div className="mt-2.5 grid grid-cols-3 gap-2">
+          {[
+            { action: afriSpayHomeActions[0], Icon: ArrowDownToLine },
+            { action: afriSpayHomeActions[1], Icon: ArrowUpFromLine },
+            { action: afriSpayHomeActions[4], Icon: Banknote }
+          ].map(({ action, Icon }) => (
+            <button key={action.label} type="button" onClick={() => openHomeWalletAction(action)} className="eco-pill">
+              <Icon size={16} strokeWidth={2.2} />
+              <span>{action.label}</span>
+            </button>
+          ))}
         </div>
         {isAfriSpayActive && walletSecurityStatus && !showWalletBalance && (
-          <div className="mx-auto mt-2 w-[342px] max-w-full rounded-xl border border-white/10 bg-black/35 p-2.5">
+          <div className="mx-auto mt-2 w-full rounded-xl border border-white/10 bg-black/35 p-2.5">
             <form onSubmit={unlockWalletWithPin} className="flex items-center gap-1.5">
               <input
                 value={walletPinInput}
                 onChange={(event) => setWalletPinInput(event.target.value.replace(/[^\d]/g, '').slice(0, 8))}
                 inputMode="numeric"
                 type="password"
-                placeholder="PIN AfriSpay"
+                placeholder="PIN ZikPay"
                 className="h-8 min-w-0 flex-1 rounded-xl border border-white/10 bg-black/50 px-3 text-[11px] font-bold text-white outline-none placeholder:text-white/28 focus:border-[#15EA3E]/50"
               />
               <button type="submit" disabled={!hasWalletPin} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#15EA3E] text-black disabled:bg-white/10 disabled:text-white/30" aria-label="Valider le PIN">
@@ -1033,32 +1033,69 @@ export default function EcosystemHome() {
           </div>
         )}
       </section>
-
-      <section className="mt-3 shrink-0 px-4">
-        <div className="scrollbar-hide flex gap-3 overflow-x-auto border-b border-white/[0.07] pb-2">
-          {homeCounters.map((counter) => (
-            <Link key={counter.label} to={counter.route} className="shrink-0 text-[10px] font-black uppercase tracking-wide text-white/70">
-              {counter.label} : <span className="text-[#15EA3E]">{counter.value.toLocaleString('fr-FR')}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
       </div>
 
-      <section className="mt-3 px-4">
-        <div className="grid grid-cols-5 gap-x-2 gap-y-3">
-          {homeModules.map((module) => {
+      <section className="mt-4 px-4">
+        <div className="grid grid-cols-[1.9fr_1fr] gap-2.5">
+          <Link to="/med" className="eco-module-card is-health">
+            <HeartPulse size={24} strokeWidth={2.1} className="eco-module-icon" />
+            <svg className="eco-health-art" viewBox="0 0 120 110" fill="none" aria-hidden="true">
+              <path d="M60 100S10 70 10 36C10 20 22 9 37 9c10 0 18 5 23 13 5-8 13-13 23-13 15 0 27 11 27 27 0 34-50 64-50 64Z" stroke="currentColor" strokeWidth="9" strokeLinejoin="round" />
+              <path d="M24 50h22l8-14 12 26 8-12h22" stroke="currentColor" strokeWidth="7" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="relative z-10 mt-auto">
+              <span className="eco-module-title">ZikAfya</span>
+              <span className="eco-module-sub">Médecin en ligne</span>
+            </span>
+          </Link>
+          <button type="button" onClick={() => showComingSoon('Le module Urgences')} className="eco-module-card is-urgent">
+            <Siren size={26} strokeWidth={2.1} className="eco-module-icon" />
+            <span className="eco-module-title mt-auto">Urgences</span>
+          </button>
+        </div>
+        <div className="mt-2.5 grid grid-cols-[1fr_1.9fr] gap-2.5">
+          <Link to="/offers/restauration" className="eco-module-card is-plain">
+            <Utensils size={26} strokeWidth={2.1} className="eco-module-icon" />
+            <span className="eco-module-title mt-auto">ZikFood</span>
+          </Link>
+          <Link to="/zandofy" className="eco-module-card is-dark">
+            <span className="flex items-start justify-between gap-2">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="eco-module-icon" aria-hidden="true">
+                <path d="M5 8h14l-1 12H6L5 8Z" />
+                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+                <path d="m9.5 14 2 2 3.5-3.5" />
+              </svg>
+              <span
+                role="link"
+                tabIndex={0}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  navigate('/promos');
+                }}
+                className="eco-promo-pill"
+              >
+                Promo {promoCount}
+              </span>
+            </span>
+            <span className="mt-auto">
+              <span className="eco-module-title">WeZandofy</span>
+              <span className="eco-module-sub">{villageCount} village{villageCount > 1 ? 's' : ''} actif{villageCount > 1 ? 's' : ''}</span>
+            </span>
+          </Link>
+        </div>
+      </section>
+
+      <section className="mt-4 px-4">
+        <div className="grid grid-cols-6 gap-x-1.5 gap-y-3">
+          {gridModules.map((module) => {
             const Icon = module.icon;
             const content = (
               <>
-                <span className="ecosystem-quick-action flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl border border-[#15EA3E]/18 bg-black shadow-[0_10px_24px_rgba(0,0,0,0.24)]">
-                  {module.image ? (
-                    <img src={module.image} alt="" className="h-9 w-9 object-contain" />
-                  ) : Icon ? (
-                    <Icon size={21} strokeWidth={2.1} className="text-[#15EA3E]" />
-                  ) : null}
+                <span className="eco-mini-tile">
+                  {module.image ? <img decoding="async" src={module.image} alt="" className="h-7 w-7 object-contain" /> : Icon ? <Icon size={21} strokeWidth={2.1} /> : null}
                 </span>
-                <span className="quick-action-label w-full truncate text-center text-[9px] font-black leading-tight text-white/70">{module.label}</span>
+                <span className="eco-mini-label">{module.label}</span>
               </>
             );
             return module.route ? (
@@ -1118,7 +1155,7 @@ export default function EcosystemHome() {
             <div className="scrollbar-hide mt-3 flex gap-2.5 overflow-x-auto pb-1">
               {discoveryItems.map((item) => (
                 <Link key={item.id} to={getContentRoute(item)} className="w-[31%] min-w-[104px] shrink-0 overflow-hidden rounded-2xl border border-white/10 bg-black/30">
-                  <img src={item.coverURL || '/afrimarket.jpeg'} alt="" className="h-24 w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={item.coverURL || '/afrimarket.jpeg'} alt="" className="h-24 w-full object-cover" />
                   <span className="block p-2">
                     <span className="block truncate text-[10.5px] font-black text-white">{item.title}</span>
                     <span className="mt-0.5 block truncate text-[9.5px] font-bold text-[#15EA3E]">{formatMarketPrice(item.villagePrice || item.price, item.currency) || item.offerModule || item.category}</span>
@@ -1141,8 +1178,8 @@ export default function EcosystemHome() {
         >
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_86%_12%,rgba(21,234,62,0.26),transparent_30%),linear-gradient(135deg,rgba(255,255,255,0.075),transparent_44%)]" />
           <div className="absolute -right-5 bottom-0 flex -space-x-5 opacity-95">
-            <img src="/portrait-woman-working-dried-flowers-shop.jpg" alt="" className="h-24 w-20 rotate-[-7deg] rounded-[1.3rem] border border-white/10 object-cover shadow-2xl" />
-            <img src="/afrimarket.jpeg" alt="" className="h-24 w-20 rotate-[7deg] rounded-[1.3rem] border border-white/10 object-cover shadow-2xl" />
+            <img loading="lazy" decoding="async" src="/portrait-woman-working-dried-flowers-shop.jpg" alt="" className="h-24 w-20 rotate-[-7deg] rounded-[1.3rem] border border-white/10 object-cover shadow-2xl" />
+            <img loading="lazy" decoding="async" src="/afrimarket.jpeg" alt="" className="h-24 w-20 rotate-[7deg] rounded-[1.3rem] border border-white/10 object-cover shadow-2xl" />
           </div>
           <div className="relative z-10 flex items-center justify-between gap-3">
             <div className="min-w-0 max-w-[68%]">
@@ -1184,7 +1221,7 @@ export default function EcosystemHome() {
                     to={item.route}
                     className="flex w-[210px] shrink-0 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2.5"
                   >
-                    <img src={item.image} alt="" className="h-14 w-14 rounded-xl object-cover" />
+                    <img loading="lazy" decoding="async" src={item.image} alt="" className="h-14 w-14 rounded-xl object-cover" />
                     <span className="min-w-0">
                       <span className="block truncate text-xs font-black">{item.title}</span>
                       <span className="mt-1 flex items-center gap-2 text-[10px] font-bold text-white/45">
@@ -1217,9 +1254,11 @@ export default function EcosystemHome() {
             return (
               <Link key={item.id} to={route} className="ecosystem-media-card relative h-[210px] w-[136px] shrink-0 overflow-hidden rounded-[1.35rem] border border-white/10 bg-white/[0.04] active:scale-[0.98]">
                 {isVideo && media?.secureUrl ? (
-                  <video src={media.secureUrl} className="h-full w-full object-cover" muted loop playsInline autoPlay />
+                  (getVideoPosterURL(media.secureUrl)
+                    ? <img src={getVideoPosterURL(media.secureUrl)} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover" />
+                    : <video src={media.secureUrl} className="h-full w-full object-cover" muted playsInline preload="metadata" />)
                 ) : (
-                  <img src={coverURL || '/biashara.jpeg'} alt="" className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={coverURL || '/biashara.jpeg'} alt="" className="h-full w-full object-cover" />
                 )}
                 <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_35%,rgba(0,0,0,0.86))]" />
                 <div className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-black/45 px-2 py-1 backdrop-blur">
@@ -1256,7 +1295,7 @@ export default function EcosystemHome() {
 
             return (
               <Link key={`${title}-${index}`} to={route} className="ecosystem-product-card overflow-hidden rounded-[1.25rem] border border-white/10 bg-white/[0.04] active:scale-[0.98]">
-                <img src={image || '/afrimarket.jpeg'} alt="" className="h-24 w-full object-cover" />
+                <img loading="lazy" decoding="async" src={image || '/afrimarket.jpeg'} alt="" className="h-24 w-full object-cover" />
                 <div className="p-3">
                   <h3 className="truncate text-xs font-black">{title}</h3>
                   <p className="mt-1 text-[10px] font-bold text-[#15EA3E]">{price || 'Découvrir'}</p>
@@ -1291,7 +1330,7 @@ export default function EcosystemHome() {
                     isActive ? 'border-[#15EA3E]/55' : 'border-white/10'
                   }`}
                 >
-                  <img src={freelance.image} alt={freelance.name} className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={freelance.image} alt={freelance.name} className="h-full w-full object-cover" />
                   <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_30%,rgba(0,0,0,0.92))]" />
                   <span className="absolute left-1.5 top-1.5 flex items-center gap-0.5 rounded-full bg-[#15EA3E] px-1.5 py-0.5 text-[8px] font-black text-black">
                     <AfriZiaIcon name="heart" size={9} className="fill-current" />
@@ -1392,7 +1431,7 @@ export default function EcosystemHome() {
                   className="ecosystem-supplier-card w-[154px] shrink-0 overflow-hidden rounded-[1.2rem] border border-white/10 bg-white/[0.04]"
                 >
                   <Link to={`/u/${supplier.id}`} className="relative block h-24">
-                    <img src={supplier.image} alt={supplier.name} className="h-full w-full object-cover" />
+                    <img loading="lazy" decoding="async" src={supplier.image} alt={supplier.name} className="h-full w-full object-cover" />
                     <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_36%,rgba(0,0,0,0.82))]" />
                     <span className="absolute left-2 top-2 rounded-full bg-[#15EA3E] px-2 py-0.5 text-[8px] font-black uppercase tracking-wider text-black">
                       Fournisseur
@@ -1433,7 +1472,7 @@ export default function EcosystemHome() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">AfriSpay</p>
+                <p className="text-[9px] font-black uppercase tracking-[0.22em] text-[#15EA3E]">ZikPay</p>
                 <h2 className="mt-1 text-lg font-black">{homeWalletAction.label}</h2>
                 <p className="mt-1 text-[11px] font-semibold leading-relaxed text-white/45">
                   {homeWalletStep === 'amount'
@@ -1508,7 +1547,7 @@ export default function EcosystemHome() {
                   <span className="truncate text-right text-xs font-black text-white/75">{homeWalletRecipient}</span>
                 </div>
                 <p className="mt-3 rounded-xl bg-[#15EA3E]/10 px-3 py-2 text-[10px] font-semibold leading-relaxed text-[#15EA3E]">
-                  La référence interne est générée automatiquement par AfriSpay.
+                  La référence interne est générée automatiquement par ZikPay.
                 </p>
               </div>
             )}
@@ -1559,7 +1598,7 @@ export default function EcosystemHome() {
         className="absolute bottom-[104px] right-4 z-50 flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border border-[#15EA3E]/35 bg-black shadow-[0_16px_34px_rgba(21,234,62,0.32)] active:scale-[0.96]"
         aria-label="Assistant AfriAI"
       >
-        <img src="/afriaiiconeblack.png" alt="" className="h-full w-full scale-[1.8] object-cover" />
+        <img loading="lazy" decoding="async" src="/afriaiiconeblack.png" alt="" className="h-full w-full scale-[1.8] object-cover" />
       </button>
     </main>
   );

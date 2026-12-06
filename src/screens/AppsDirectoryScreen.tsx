@@ -35,7 +35,7 @@ export default function AppsDirectoryScreen() {
                 className="group flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 active:scale-[0.98]"
               >
                 <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl">
-                  <img src={module.logo} alt={module.name} className="h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={module.logo} alt={module.name} className="h-full w-full object-cover" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">

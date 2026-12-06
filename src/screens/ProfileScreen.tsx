@@ -236,8 +236,8 @@ const businessCategories: BusinessCategory[] = [
   {
     id: 'payment',
     label: 'Service de paiement',
-    moduleName: 'AfriSpay',
-    description: 'Encaisser, integrer ou distribuer des solutions AfriSpay.',
+    moduleName: 'ZikPay',
+    description: 'Encaisser, integrer ou distribuer des solutions ZikPay.',
     icon: 'pay',
     role: 'agent',
     services: [
@@ -246,8 +246,8 @@ const businessCategories: BusinessCategory[] = [
         label: 'Je veux encaisser',
         description: 'Recevoir les paiements clients en boutique ou en ligne.',
         segments: [
-          { id: 'merchant', label: 'Marchand', description: 'J encaisse mes clients avec AfriSpay.' },
-          { id: 'enterprise_payment', label: 'Entreprise', description: 'Je veux proposer AfriSpay dans mes services.' },
+          { id: 'merchant', label: 'Marchand', description: 'J encaisse mes clients avec ZikPay.' },
+          { id: 'enterprise_payment', label: 'Entreprise', description: 'Je veux proposer ZikPay dans mes services.' },
           { id: 'cashier', label: 'Point caisse', description: 'Je gère un point d encaissement.' }
         ]
       },
@@ -256,7 +256,7 @@ const businessCategories: BusinessCategory[] = [
         label: 'Je veux être agent',
         description: 'Dépôt, retrait, assistance paiement et relais terrain.',
         segments: [
-          { id: 'relay_agent', label: 'Agent relais AfriSpay', description: 'Point de service local.' },
+          { id: 'relay_agent', label: 'Agent relais ZikPay', description: 'Point de service local.' },
           { id: 'approved_agent', label: 'Agent agréé', description: 'Agent validé pour opérations sensibles.' },
           { id: 'cash_agent', label: 'Agent cash', description: 'Dépôt, retrait et support cash.' }
         ]
@@ -264,11 +264,11 @@ const businessCategories: BusinessCategory[] = [
       {
         id: 'developer',
         label: 'Je suis developpeur',
-        description: 'Integrer AfriSpay dans un site, une app ou un systeme.',
+        description: 'Integrer ZikPay dans un site, une app ou un systeme.',
         segments: [
           { id: 'api_developer', label: 'Integration API', description: 'Paiement dans une app ou backend.' },
           { id: 'plugin_partner', label: 'Plugin / partenaire technique', description: 'Connecteurs e-commerce ou ERP.' },
-          { id: 'startup', label: 'Startup fintech', description: 'Produit financier base sur AfriSpay.' }
+          { id: 'startup', label: 'Startup fintech', description: 'Produit financier base sur ZikPay.' }
         ]
       }
     ]
@@ -1329,7 +1329,7 @@ export default function ProfileScreen() {
 
           <section className="mt-6 rounded-[1.6rem] border border-[#15EA3E]/18 bg-[#15EA3E]/10 p-4">
             <div className="flex items-center gap-3">
-              <img src={photoURL} alt="" className="h-14 w-14 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={photoURL} alt="" className="h-14 w-14 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <h1 className="truncate text-xl font-black text-white">{displayName}</h1>
                 <p className="mt-0.5 truncate text-xs font-semibold text-white/50">{email}</p>
@@ -1421,7 +1421,7 @@ export default function ProfileScreen() {
 
       <section className="profile-private-hero relative overflow-hidden border-b border-white/10 bg-[#050805]">
         <div className="relative h-40">
-          <img src={coverImage} alt="" className="h-full w-full object-cover" />
+          <img loading="lazy" decoding="async" src={coverImage} alt="" className="h-full w-full object-cover" />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(0,0,0,0.20),rgba(0,0,0,0.86))]" />
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_82%_12%,rgba(21,234,62,0.32),transparent_34%)]" />
         </div>
@@ -1429,7 +1429,7 @@ export default function ProfileScreen() {
         <div className="relative -mt-14 px-4 pb-5">
           <div className="relative h-24 w-24">
             <div className="h-24 w-24 overflow-hidden rounded-[1.6rem] border-4 border-black bg-[#071007] shadow-[0_18px_40px_rgba(0,0,0,0.55)]">
-              <img src={photoURL} alt={displayName} className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={photoURL} alt={displayName} className="h-full w-full object-cover" />
             </div>
             {isVerified && (
               <span className="absolute -bottom-1 -right-1 flex h-7 w-7 items-center justify-center rounded-full border-2 border-black bg-[#15EA3E] text-black" title="Profil vérifié">
@@ -1621,7 +1621,7 @@ export default function ProfileScreen() {
             <section className="profile-zando-card mt-3 overflow-hidden rounded-[1.35rem] bg-[#0B3D1F] p-4 text-white">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#F59E0B]">
-                  <img src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
+                  <img loading="lazy" decoding="async" src={ZANDO_ICON} alt="" className="h-8 w-8 object-contain" />
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-base font-black">Ma vitrine Zando</p>
@@ -1657,7 +1657,7 @@ export default function ProfileScreen() {
               <div className={cn('mt-3 gap-2', profileTab === 'all' ? 'flex overflow-x-auto scrollbar-hide' : 'grid grid-cols-3')}>
                 {(profileTab === 'all' ? myContents.slice(0, 6) : myContents).map((content) => (
                   <Link key={content.id} to={`/feed?post=${content.id}`} className={cn('profile-public-content-card relative aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]', profileTab === 'all' && 'w-[31%] shrink-0')}>
-                    <img src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
+                    <img decoding="async" src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
                     <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(0,0,0,0.88))]" />
                     <div className="absolute inset-x-0 bottom-0 p-2">
                       <p className="line-clamp-2 text-[10px] font-black leading-tight text-white">{content.title || content.description}</p>
@@ -1686,7 +1686,7 @@ export default function ProfileScreen() {
                     : 0;
                   return (
                     <Link key={product.id} to={`/market/${product.id}`} className="profile-private-business-card relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04]">
-                      <img src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-28 w-full object-cover" loading="lazy" />
+                      <img decoding="async" src={product.coverURL || '/afrimarket.jpeg'} alt={product.title} className="h-28 w-full object-cover" loading="lazy" />
                       {promo > 0 && <span className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5 text-[10px] font-black text-[#B4321D]">-{promo} %</span>}
                       <div className="p-2.5">
                         <p className="line-clamp-2 text-xs font-black leading-snug text-white">{product.title}</p>
@@ -1709,7 +1709,7 @@ export default function ProfileScreen() {
               <div className="grid grid-cols-3 gap-2">
                 {favoriteContents.map((content) => (
                   <Link key={content.id} to={`/feed?post=${content.id}`} className="profile-public-content-card relative aspect-[3/4] overflow-hidden rounded-2xl bg-white/[0.04]">
-                    <img src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
+                    <img decoding="async" src={content.coverURL || '/biashara.jpeg'} alt={content.title} className="h-full w-full object-cover" loading="lazy" />
                     <div className="absolute inset-0 bg-[linear-gradient(180deg,transparent_45%,rgba(0,0,0,0.88))]" />
                     <p className="absolute inset-x-0 bottom-0 line-clamp-2 p-2 text-[10px] font-black leading-tight text-white">{content.title || content.description}</p>
                   </Link>
@@ -1754,7 +1754,7 @@ export default function ProfileScreen() {
             <div className="rounded-2xl border border-[#15EA3E]/20 bg-[#15EA3E]/10 p-4">
               <p className="text-sm font-black text-white">Compte actif</p>
               <div className="mt-3 flex items-center gap-3">
-                <img src={photoURL} alt="" className="h-12 w-12 rounded-2xl object-cover" />
+                <img loading="lazy" decoding="async" src={photoURL} alt="" className="h-12 w-12 rounded-2xl object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black text-white">{displayName}</p>
                   <p className="mt-0.5 truncate text-[11px] font-semibold text-white/50">{email}</p>
@@ -1789,7 +1789,7 @@ export default function ProfileScreen() {
                   <div key={account.uid} className="flex items-center gap-2 rounded-2xl border border-white/10 bg-black/24 p-2">
                     {account.uid === user?.uid ? (
                       <div className="flex min-w-0 flex-1 items-center gap-2">
-                        <img src={account.photoURL || AFRIZIA_MAIN_LOGO} alt="" className="h-11 w-11 rounded-xl object-cover" />
+                        <img loading="lazy" decoding="async" src={account.photoURL || AFRIZIA_MAIN_LOGO} alt="" className="h-11 w-11 rounded-xl object-cover" />
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-xs font-black text-white">{account.displayName || 'Utilisateur AfriZia'}</p>
                           <p className="mt-0.5 truncate text-[10px] font-semibold text-white/42">{account.email || 'Compte AfriZia'}</p>
@@ -1804,7 +1804,7 @@ export default function ProfileScreen() {
                         onClick={() => handleSwitchAccount(account)}
                         className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-left active:scale-[0.99]"
                       >
-                        <img src={account.photoURL || AFRIZIA_MAIN_LOGO} alt="" className="h-11 w-11 rounded-xl object-cover" />
+                        <img loading="lazy" decoding="async" src={account.photoURL || AFRIZIA_MAIN_LOGO} alt="" className="h-11 w-11 rounded-xl object-cover" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-xs font-black text-white">{account.displayName || 'Utilisateur AfriZia'}</span>
                           <span className="mt-0.5 block truncate text-[10px] font-semibold text-white/42">{account.email || 'Compte AfriZia'}</span>
@@ -1838,7 +1838,7 @@ export default function ProfileScreen() {
         <PanelShell title="Profil" subtitle="Infos personnelles" busy={busy} status={status} onClose={() => setActivePanel(null)}>
           <form onSubmit={saveProfile} className="space-y-3">
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3">
-              <img src={photoURL} alt="" className="h-16 w-16 rounded-2xl object-cover" />
+              <img loading="lazy" decoding="async" src={photoURL} alt="" className="h-16 w-16 rounded-2xl object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-black text-white">Photo de profil</p>
                 <label className="mt-2 inline-flex h-9 items-center gap-2 rounded-xl bg-[#15EA3E] px-3 text-[10px] font-black uppercase tracking-wider text-black">
@@ -2133,8 +2133,8 @@ export default function ProfileScreen() {
         <PanelShell title="Notifications" subtitle="Alertes" busy={busy} status={status} onClose={() => setActivePanel(null)}>
           <div className="space-y-3">
             <ToggleRow title="Commandes" description="Recevoir les alertes de commande." checked={settings.notifications.orders} onChange={(checked) => updateSettings('notifications', { orders: checked }, 'Notifications commandes mises à jour.')} />
-            <ToggleRow title="Messages" description="Recevoir les messages AfriChat." checked={settings.notifications.messages} onChange={(checked) => updateSettings('notifications', { messages: checked }, 'Notifications messages mises à jour.')} />
-            <ToggleRow title="Paiements" description="Recevoir les alertes AfriSpay." checked={settings.notifications.payments} onChange={(checked) => updateSettings('notifications', { payments: checked }, 'Notifications paiements mises à jour.')} />
+            <ToggleRow title="Messages" description="Recevoir les messages ZikChat." checked={settings.notifications.messages} onChange={(checked) => updateSettings('notifications', { messages: checked }, 'Notifications messages mises à jour.')} />
+            <ToggleRow title="Paiements" description="Recevoir les alertes ZikPay." checked={settings.notifications.payments} onChange={(checked) => updateSettings('notifications', { payments: checked }, 'Notifications paiements mises à jour.')} />
             <ToggleRow title="Alertes importantes" description="Sécurité, compte et annonces importantes." checked={settings.notifications.alerts} onChange={(checked) => updateSettings('notifications', { alerts: checked }, 'Alertes mises à jour.')} />
           </div>
         </PanelShell>

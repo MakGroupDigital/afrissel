@@ -141,7 +141,7 @@ export default function ProfileContentManagerScreen({ kind }: { kind: ManagerKin
                 className="group relative aspect-square overflow-hidden rounded-xl bg-white/[0.04] text-left"
               >
                 {item.coverURL ? (
-                  <img src={item.coverURL} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-active:scale-105" />
+                  <img loading="lazy" decoding="async" src={item.coverURL} alt={item.title} className="h-full w-full object-cover transition-transform duration-300 group-active:scale-105" />
                 ) : (
                   <div className="flex h-full w-full items-center justify-center bg-[#071007] text-[#15EA3E]">
                     <AfriZiaIcon name={item.format === 'video' ? 'video' : 'market'} size={22} />
@@ -183,7 +183,7 @@ export default function ProfileContentManagerScreen({ kind }: { kind: ManagerKin
 
           <div className="relative min-h-0 flex-1">
             {selectedItem.coverURL ? (
-              <img src={selectedItem.coverURL} alt={selectedItem.title} className="h-full w-full object-contain" />
+              <img loading="lazy" decoding="async" src={selectedItem.coverURL} alt={selectedItem.title} className="h-full w-full object-contain" />
             ) : (
               <div className="flex h-full items-center justify-center text-[#15EA3E]">
                 <AfriZiaIcon name={selectedItem.format === 'video' ? 'video' : 'market'} size={48} />

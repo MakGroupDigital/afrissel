@@ -966,7 +966,7 @@ export default function CreatePostScreen() {
                       className={cn('flex w-full items-center gap-3 rounded-2xl border p-2.5 text-left', linkedProductId === product.id ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-white/[0.04]')}
                     >
                       <span className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10">
-                        {product.coverURL && <img src={product.coverURL} alt="" className="h-full w-full object-cover" />}
+                        {product.coverURL && <img loading="lazy" decoding="async" src={product.coverURL} alt="" className="h-full w-full object-cover" />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-black text-white">{product.title}</span>
@@ -1114,7 +1114,7 @@ export default function CreatePostScreen() {
               <div className="flex flex-col gap-2">
                 <div className="relative flex min-h-[12.2rem] flex-1 flex-col overflow-hidden rounded-[1.3rem] border border-[#15EA3E]/45 bg-black">
                 {coverPreview ? (
-                  <img src={coverPreview} alt="Aperçu" className="absolute inset-0 h-full w-full object-cover" />
+                  <img loading="lazy" decoding="async" src={coverPreview} alt="Aperçu" className="absolute inset-0 h-full w-full object-cover" />
                 ) : hasVideoSelected && previewUrl ? (
                   <video src={previewUrl} muted playsInline className="absolute inset-0 h-full w-full object-cover" />
                 ) : null}
@@ -1383,7 +1383,7 @@ export default function CreatePostScreen() {
           <button type="button" onClick={() => setGalleryOpen(true)} className="flex w-16 flex-col items-center gap-1.5">
             <span className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl border-2 border-[#15EA3E] bg-black/45">
               {galleryItems[0] ? (
-                <img src={galleryItems[0].kind === 'video' ? galleryItems[0].thumbnail || '' : galleryItems[0].url} alt="" className="h-full w-full object-cover" />
+                <img loading="lazy" decoding="async" src={galleryItems[0].kind === 'video' ? galleryItems[0].thumbnail || '' : galleryItems[0].url} alt="" className="h-full w-full object-cover" />
               ) : (
                 <Images size={22} className="text-white" />
               )}
@@ -1431,9 +1431,9 @@ export default function CreatePostScreen() {
                   return (
                     <button key={item.id} type="button" onClick={() => toggleGallerySelection(item)} className="relative aspect-[3/4] overflow-hidden bg-white/[0.06]">
                       {item.kind === 'video' ? (
-                        item.thumbnail ? <img src={item.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-white/40"><Film size={22} /></span>
+                        item.thumbnail ? <img loading="lazy" decoding="async" src={item.thumbnail} alt="" className="h-full w-full object-cover" /> : <span className="flex h-full w-full items-center justify-center text-white/40"><Film size={22} /></span>
                       ) : (
-                        <img src={item.url} alt="" className="h-full w-full object-cover" />
+                        <img loading="lazy" decoding="async" src={item.url} alt="" className="h-full w-full object-cover" />
                       )}
                       <span className="absolute bottom-1 left-1 rounded-md bg-black/65 px-1.5 py-0.5 text-[8px] font-black uppercase text-white">
                         {item.kind === 'video' ? 'Vidéo' : item.kind === 'animated' ? 'Animée' : 'Photo'}

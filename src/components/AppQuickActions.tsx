@@ -15,8 +15,8 @@ const shortcuts: Shortcut[] = [
   { label: 'Accueil', route: '/ecosystem', icon: 'home', description: 'Retour à la super app' },
   { label: 'Découvrir', route: '/feed', icon: 'video', description: 'ABC, vidéos et contenus' },
   { label: 'Marché', route: '/market', icon: 'market', description: 'Produits, stands et Prix Village' },
-  { label: 'Messages', route: '/chat', icon: 'chat', description: 'AfriChat, stories et villages' },
-  { label: 'AfriSpay', route: '/wallet', icon: 'pay', description: 'Wallet, paiement et reçus' },
+  { label: 'Messages', route: '/chat', icon: 'chat', description: 'ZikChat, stories et villages' },
+  { label: 'ZikPay', route: '/wallet', icon: 'pay', description: 'Wallet, paiement et reçus' },
   { label: 'Safari', route: '/safari', icon: 'send', description: 'Livraison, mobilité, immo' },
   { label: 'Zandofy', route: '/zandofy', icon: 'app', description: 'Marketplace boutique dédiée' },
   { label: 'AfriAI', route: '/afriai/talk', icon: 'flash', description: 'Assistant intelligent' },
@@ -24,9 +24,9 @@ const shortcuts: Shortcut[] = [
   { label: 'Profil', route: '/profile', icon: 'profile', description: 'Compte, business et réglages' }
 ];
 
-const shouldShowQuickActions = (pathname: string) => {
-  return pathname === '/profile' || pathname.startsWith('/u/');
-};
+// Le profil privé (/profile) et le profil public (/u/:id) ont désormais leur propre en-tête
+// (menu, modifier, recherche, réglages) : la barre flottante ferait doublon.
+const shouldShowQuickActions = (_pathname: string) => false;
 
 export default function AppQuickActions() {
   const location = useLocation();

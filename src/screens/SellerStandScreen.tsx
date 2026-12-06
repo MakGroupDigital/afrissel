@@ -28,7 +28,7 @@ export default function SellerStandScreen() {
         <div className="relative z-10 flex items-center gap-4">
           <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl bg-[#15EA3E]/10 text-[#15EA3E]">
             {seller?.authorAvatar ? (
-              <img src={seller.authorAvatar} alt="" className="h-full w-full object-cover" />
+              <img loading="lazy" decoding="async" src={seller.authorAvatar} alt="" className="h-full w-full object-cover" />
             ) : (
               <AfriZiaIcon name="market" size={26} />
             )}

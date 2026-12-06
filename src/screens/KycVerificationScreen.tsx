@@ -397,7 +397,7 @@ export default function KycVerificationScreen() {
       return;
     }
     if (pin.length < 4) {
-      setStatus('Définis un PIN AfriSpay de 4 chiffres minimum.');
+      setStatus('Définis un PIN ZikPay de 4 chiffres minimum.');
       return;
     }
 
@@ -520,7 +520,7 @@ export default function KycVerificationScreen() {
       <section className="mt-6 rounded-[2rem] border border-[#15EA3E]/20 bg-[#071007] p-5">
         <h2 className="text-xl font-black leading-tight">Complète ton identité une seule fois</h2>
         <p className="mt-2 text-sm font-semibold leading-relaxed text-white/52">
-          Ce KYC active AfriSpay et tous les modules AfriZia qui demandent une vérification.
+          Ce KYC active ZikPay et tous les modules AfriZia qui demandent une vérification.
         </p>
       </section>
 
@@ -590,8 +590,8 @@ export default function KycVerificationScreen() {
         </section>
 
         <section className="rounded-[1.6rem] border border-white/10 bg-white/[0.04] p-4">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/45">Sécurité AfriSpay</p>
-          <input value={pin} onChange={(event) => setPin(event.target.value.replace(/[^\d]/g, '').slice(0, 8))} type="password" inputMode="numeric" placeholder="Définir PIN AfriSpay" className="mt-3 h-12 w-full rounded-2xl border border-white/10 bg-black px-4 text-sm font-semibold outline-none focus:border-[#15EA3E]/50" />
+          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-white/45">Sécurité ZikPay</p>
+          <input value={pin} onChange={(event) => setPin(event.target.value.replace(/[^\d]/g, '').slice(0, 8))} type="password" inputMode="numeric" placeholder="Définir PIN ZikPay" className="mt-3 h-12 w-full rounded-2xl border border-white/10 bg-black px-4 text-sm font-semibold outline-none focus:border-[#15EA3E]/50" />
           <button type="button" onClick={() => void enableBiometric()} className="mt-3 w-full rounded-2xl border border-[#15EA3E]/25 bg-[#15EA3E]/10 py-3 text-[10px] font-black uppercase tracking-wider text-[#15EA3E]">
             {biometricWanted ? 'Biométrie activée' : 'Activer acces biométrie'}
           </button>

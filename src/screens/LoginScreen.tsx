@@ -155,7 +155,7 @@ export default function LoginScreen() {
   return (
     <main className="relative h-full min-h-full overflow-hidden bg-[#050705] text-white">
       <div className="absolute inset-0">
-        <img src="/afrispay.jpeg" alt="" className="h-full w-full object-cover opacity-[0.18]" />
+        <img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="" className="h-full w-full object-cover opacity-[0.18]" />
         <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,7,5,0.76),#050705_42%)]" />
       </div>
 
@@ -384,7 +384,7 @@ export default function LoginScreen() {
         >
           {socialProviderOpening === 'google'
             ? <Loader2 className="h-4 w-4 animate-spin" />
-            : <img src="/google-logo.svg" alt="" className="h-5 w-5" />}
+            : <img loading="lazy" decoding="async" src="/google-logo.svg" alt="" className="h-5 w-5" />}
           {socialProviderOpening === 'google'
             ? 'Ouverture de Google'
             : 'Continuer avec Google'}

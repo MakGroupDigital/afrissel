@@ -44,7 +44,7 @@ function PublishJobCard({ job, now }: { key?: string; job: PublishJob; now: numb
       <div className="flex items-center gap-2.5 p-2.5">
         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white/10">
           {job.previewUrl ? (
-            <img src={job.previewUrl} alt="" className="h-full w-full object-cover" />
+            <img loading="lazy" decoding="async" src={job.previewUrl} alt="" className="h-full w-full object-cover" />
           ) : (
             <span className="flex h-full w-full items-center justify-center text-[9px] font-black uppercase text-[#15EA3E]">{job.kindLabel.slice(0, 3)}</span>
           )}

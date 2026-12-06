@@ -3,44 +3,68 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { ReactNode, useEffect, useState } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Routes, Route, useLocation } from 'react-router-dom';
 import PhoneWrapper from './components/PhoneWrapper';
 import SplashScreen from './screens/SplashScreen';
-import OnboardingScreen from './screens/OnboardingScreen';
-import LoginScreen from './screens/LoginScreen';
-import AccountSetupScreen from './screens/AccountSetupScreen';
-import IdentitySetupScreen from './screens/IdentitySetupScreen';
-import EcosystemHome from './screens/EcosystemHome';
-import AppsDirectoryScreen from './screens/AppsDirectoryScreen';
-import SafariServicesScreen from './screens/SafariServicesScreen';
-import ModuleSuiteScreen, { ModuleActionScreen } from './screens/ModuleSuiteScreen';
-import VideoFeed from './screens/VideoFeed';
-import NotificationsScreen from './screens/NotificationsScreen';
-import CreateHubScreen from './screens/CreateHubScreen';
-import CreatePostScreen from './screens/CreatePostScreen';
-import AfriAiTalkScreen from './screens/AfriAiTalkScreen';
-import QuickActionOffersScreen from './screens/QuickActionOffersScreen';
-import ZandofyMarketplaceScreen, { ZandofyAboutScreen, ZandofyAffiliationScreen, ZandofyClientsScreen, ZandofyCreateProductScreen, ZandofyCreateStoreScreen, ZandofyDashboardScreen, ZandofyDomainScreen, ZandofyEditProductScreen, ZandofyProductsScreen, ZandofyPromosScreen, ZandofyPublicStoreScreen, ZandofyStatsScreen, ZikMartMarketplaceScreen } from './screens/ZandofyMarketplaceScreen';
-import PromotionsScreen from './screens/PromotionsScreen';
-import MarketHome from './screens/MarketHome';
-import ProductDetailScreen from './screens/ProductDetailScreen';
-import MarketOrdersScreen from './screens/MarketOrdersScreen';
-import OrderVerificationScreen from './screens/OrderVerificationScreen';
-import DigitalAccessScreen from './screens/DigitalAccessScreen';
-import SellerStandScreen from './screens/SellerStandScreen';
-import WalletDashboard from './screens/WalletDashboard';
-import PaymentLinkScreen from './screens/PaymentLinkScreen';
-import KycVerificationScreen from './screens/KycVerificationScreen';
-import ChatRoom from './screens/ChatRoom';
-import ScannerScreen from './screens/ScannerScreen';
-import ProfileScreen from './screens/ProfileScreen';
-import ProfileContentManagerScreen from './screens/ProfileContentManagerScreen';
-import PublicProfileScreen from './screens/PublicProfileScreen';
-import BusinessDashboardScreen from './screens/BusinessDashboardScreen';
 import { useFirebaseAuth } from './hooks/useFirebaseAuth';
 import { realtimeDb } from './lib/firebase';
 import { flushOfflineQueue } from './lib/offlineCache';
+
+// Chaque écran est chargé seulement quand on l'ouvre : l'app démarre plus vite et consomme moins de mémoire sur mobile.
+const OnboardingScreen = lazy(() => import('./screens/OnboardingScreen'));
+const LoginScreen = lazy(() => import('./screens/LoginScreen'));
+const AccountSetupScreen = lazy(() => import('./screens/AccountSetupScreen'));
+const IdentitySetupScreen = lazy(() => import('./screens/IdentitySetupScreen'));
+const EcosystemHome = lazy(() => import('./screens/EcosystemHome'));
+const AppsDirectoryScreen = lazy(() => import('./screens/AppsDirectoryScreen'));
+const SafariServicesScreen = lazy(() => import('./screens/SafariServicesScreen'));
+const ModuleSuiteScreen = lazy(() => import('./screens/ModuleSuiteScreen'));
+const AfriMedScreen = lazy(() => import('./screens/AfriMedScreen'));
+const ModuleActionScreen = lazy(() => import('./screens/ModuleSuiteScreen').then((module) => ({ default: module.ModuleActionScreen })));
+const VideoFeed = lazy(() => import('./screens/VideoFeed'));
+const NotificationsScreen = lazy(() => import('./screens/NotificationsScreen'));
+const CreateHubScreen = lazy(() => import('./screens/CreateHubScreen'));
+const WalletSecuritySetupScreen = lazy(() => import('./screens/WalletSecuritySetupScreen'));
+const CreatePostScreen = lazy(() => import('./screens/CreatePostScreen'));
+const AfriAiTalkScreen = lazy(() => import('./screens/AfriAiTalkScreen'));
+const QuickActionOffersScreen = lazy(() => import('./screens/QuickActionOffersScreen'));
+const ZandofyMarketplaceScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen'));
+const ZandofyAboutScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyAboutScreen })));
+const ZandofyAffiliationScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyAffiliationScreen })));
+const ZandofyClientsScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyClientsScreen })));
+const ZandofyCreateProductScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyCreateProductScreen })));
+const ZandofyCreateStoreScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyCreateStoreScreen })));
+const ZandofyDashboardScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyDashboardScreen })));
+const ZandofyDomainScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyDomainScreen })));
+const ZandofyEditProductScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyEditProductScreen })));
+const ZandofyProductsScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyProductsScreen })));
+const ZandofyPromosScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyPromosScreen })));
+const ZandofyPublicStoreScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyPublicStoreScreen })));
+const ZandofyStatsScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZandofyStatsScreen })));
+const ZikMartMarketplaceScreen = lazy(() => import('./screens/ZandofyMarketplaceScreen').then((module) => ({ default: module.ZikMartMarketplaceScreen })));
+const PromotionsScreen = lazy(() => import('./screens/PromotionsScreen'));
+const MarketHome = lazy(() => import('./screens/MarketHome'));
+const ProductDetailScreen = lazy(() => import('./screens/ProductDetailScreen'));
+const MarketOrdersScreen = lazy(() => import('./screens/MarketOrdersScreen'));
+const OrderVerificationScreen = lazy(() => import('./screens/OrderVerificationScreen'));
+const DigitalAccessScreen = lazy(() => import('./screens/DigitalAccessScreen'));
+const SellerStandScreen = lazy(() => import('./screens/SellerStandScreen'));
+const WalletDashboard = lazy(() => import('./screens/WalletDashboard'));
+const PaymentLinkScreen = lazy(() => import('./screens/PaymentLinkScreen'));
+const KycVerificationScreen = lazy(() => import('./screens/KycVerificationScreen'));
+const ChatRoom = lazy(() => import('./screens/ChatRoom'));
+const ScannerScreen = lazy(() => import('./screens/ScannerScreen'));
+const ProfileScreen = lazy(() => import('./screens/ProfileScreen'));
+const ProfileContentManagerScreen = lazy(() => import('./screens/ProfileContentManagerScreen'));
+const PublicProfileScreen = lazy(() => import('./screens/PublicProfileScreen'));
+const BusinessDashboardScreen = lazy(() => import('./screens/BusinessDashboardScreen'));
+
+const RouteFallback = () => (
+  <div className="flex h-full min-h-[60vh] items-center justify-center" role="status" aria-label="Chargement">
+    <span className="h-8 w-8 animate-spin rounded-full border-2 border-[#15EA3E] border-t-transparent" />
+  </div>
+);
 
 function OfflineQueueSync() {
   useEffect(() => {
@@ -148,6 +172,7 @@ function AppRoutes() {
 
   return (
     <PhoneWrapper>
+      <Suspense fallback={<RouteFallback />}>
       <Routes>
         <Route path="/" element={isCustomStoreDomain ? <ZandofyPublicStoreScreen /> : <SplashScreen />} />
         <Route path="/onboarding" element={<OnboardingScreen />} />
@@ -179,7 +204,7 @@ function AppRoutes() {
         <Route path="/safari/:serviceId" element={<SafariServicesScreen />} />
         <Route path="/school" element={<ModuleSuiteScreen moduleId="school" />} />
         <Route path="/school/:actionId" element={<ModuleActionScreen moduleId="school" />} />
-        <Route path="/med" element={<ModuleSuiteScreen moduleId="med" />} />
+        <Route path="/med" element={<AfriMedScreen />} />
         <Route path="/med/:actionId" element={<ModuleActionScreen moduleId="med" />} />
         <Route path="/freelance" element={<ModuleSuiteScreen moduleId="freelance" />} />
         <Route path="/freelance/:actionId" element={<ModuleActionScreen moduleId="freelance" />} />
@@ -203,6 +228,7 @@ function AppRoutes() {
         <Route path="/market/stand/:sellerId" element={<SellerStandScreen />} />
         <Route path="/market/:productId" element={<ProductDetailScreen />} />
         <Route path="/wallet" element={<RequireAuth><WalletDashboard /></RequireAuth>} />
+        <Route path="/wallet/securiser" element={<RequireAuth><WalletSecuritySetupScreen /></RequireAuth>} />
         <Route path="/kyc" element={<RequireAuth><KycVerificationScreen /></RequireAuth>} />
         <Route path="/chat" element={<RequireAuth><ChatRoom /></RequireAuth>} />
         <Route path="/scan" element={<RequireAuth><ScannerScreen /></RequireAuth>} />
@@ -213,6 +239,7 @@ function AppRoutes() {
         <Route path="/u/:userId" element={<PublicProfileScreen />} />
         <Route path="/business" element={<RequireAuth><BusinessDashboardScreen /></RequireAuth>} />
       </Routes>
+      </Suspense>
     </PhoneWrapper>
   );
 }

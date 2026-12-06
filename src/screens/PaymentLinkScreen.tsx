@@ -111,13 +111,13 @@ export default function PaymentLinkScreen() {
     <main className="min-h-full overflow-y-auto bg-[#020504] px-4 pb-10 pt-5 text-white scrollbar-hide">
       <header className="mx-auto flex w-full max-w-md items-center justify-between">
         <Link to="/ecosystem" className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] text-white/70"><AfriZiaIcon name="arrow" size={17} className="rotate-180" /></Link>
-        <div className="flex items-center gap-2"><img src="/afrispay.jpeg" alt="AfriSpay" className="h-7 w-7 rounded-lg object-cover" /><span className="text-sm font-black tracking-wide">AfriSpay</span></div>
+        <div className="flex items-center gap-2"><img loading="lazy" decoding="async" src="/afrispay.jpeg" alt="ZikPay" className="h-7 w-7 rounded-lg object-cover" /><span className="text-sm font-black tracking-wide">ZikPay</span></div>
         <span className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[#15EA3E]/20 bg-[#15EA3E]/10 text-[#15EA3E]"><AfriZiaIcon name="shield" size={17} /></span>
       </header>
 
       <section className="mx-auto mt-7 w-full max-w-md overflow-hidden rounded-[2rem] border border-[#15EA3E]/20 bg-[linear-gradient(145deg,rgba(21,234,62,0.18),rgba(255,255,255,0.04),rgba(0,0,0,0.4))] p-5 shadow-[0_20px_60px_rgba(0,0,0,0.32)]">
         <div className="flex items-center gap-3">
-          {paymentLink.ownerPhotoURL ? <img src={paymentLink.ownerPhotoURL} alt="" className="h-12 w-12 rounded-2xl border border-white/15 object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#15EA3E] text-black"><AfriZiaIcon name="profile" size={21} /></span>}
+          {paymentLink.ownerPhotoURL ? <img loading="lazy" decoding="async" src={paymentLink.ownerPhotoURL} alt="" className="h-12 w-12 rounded-2xl border border-white/15 object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#15EA3E] text-black"><AfriZiaIcon name="profile" size={21} /></span>}
           <div className="min-w-0"><p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#15EA3E]">Paiement à</p><p className="truncate text-base font-black">{paymentLink.ownerName}</p></div>
         </div>
         <div className="mt-6 border-t border-white/10 pt-5">
@@ -138,7 +138,7 @@ export default function PaymentLinkScreen() {
             <p className="mt-4 text-[10px] font-black uppercase tracking-wider text-white/48">Choisir un moyen de paiement</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button type="button" onClick={() => setMethod('mobile_money')} className={cn('rounded-2xl border p-3 text-left', method === 'mobile_money' ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-black/20')}><AfriZiaIcon name="phone" size={17} className="text-[#15EA3E]" /><span className="mt-2 block text-xs font-black">Mobile Money</span><span className="mt-1 block text-[9px] font-semibold text-white/42">Même sans compte</span></button>
-              <button type="button" onClick={() => canUseWallet && setMethod('afrispay')} disabled={!canUseWallet} className={cn('rounded-2xl border p-3 text-left disabled:opacity-45', method === 'afrispay' ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-black/20')}><AfriZiaIcon name="pay" size={17} className="text-[#15EA3E]" /><span className="mt-2 block text-xs font-black">Mon AfriSpay</span><span className="mt-1 block text-[9px] font-semibold text-white/42">{canUseWallet ? 'Depuis ton wallet' : 'Connecte-toi pour ce choix'}</span></button>
+              <button type="button" onClick={() => canUseWallet && setMethod('afrispay')} disabled={!canUseWallet} className={cn('rounded-2xl border p-3 text-left disabled:opacity-45', method === 'afrispay' ? 'border-[#15EA3E] bg-[#15EA3E]/10' : 'border-white/10 bg-black/20')}><AfriZiaIcon name="pay" size={17} className="text-[#15EA3E]" /><span className="mt-2 block text-xs font-black">Mon ZikPay</span><span className="mt-1 block text-[9px] font-semibold text-white/42">{canUseWallet ? 'Depuis ton wallet' : 'Connecte-toi pour ce choix'}</span></button>
             </div>
 
             {method === 'mobile_money' && <label className="mt-3 block text-[10px] font-black uppercase tracking-wider text-white/48">Numéro Mobile Money
@@ -151,7 +151,7 @@ export default function PaymentLinkScreen() {
           </>
         )}
       </section>
-      <p className="mx-auto mt-4 max-w-md text-center text-[10px] font-semibold leading-relaxed text-white/35">Paiement protégé par AfriSpay. Tu ne dois jamais communiquer ton code secret.</p>
+      <p className="mx-auto mt-4 max-w-md text-center text-[10px] font-semibold leading-relaxed text-white/35">Paiement protégé par ZikPay. Tu ne dois jamais communiquer ton code secret.</p>
     </main>
   );
 }
